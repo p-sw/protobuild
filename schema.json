@@ -26,6 +26,10 @@
   "additionalProperties": {
     "type": "object",
     "properties": {
+      "name": {
+        "type": "string",
+        "description": "Method name."
+      },
       "path": { "type": "string" },
       "method": {
         "type": "string",
@@ -40,7 +44,7 @@
         "additionalProperties": { "$ref": "#/definitions/value" }
       }
     },
-    "required": ["path", "method"],
+    "required": ["name", "path", "method"],
     "if": {
       "properties": {
         "method": {
