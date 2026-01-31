@@ -1,7 +1,13 @@
 {
   "name": "protobuild",
-  "module": "index.ts",
+  "module": "src/index.ts",
   "type": "module",
+  "scripts": {
+    "build": "tsc"
+  },
+  "bin": {
+    "protobuild": "./dist/index.js"
+  },
   "devDependencies": {
     "@types/bun": "latest"
   },
