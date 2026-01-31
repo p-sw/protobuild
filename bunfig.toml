@@ -1,0 +1,2 @@
+[install.scopes]
+"@petdoc" = { "token" = "$hiplay_gitea_token", url = "https://gitea.hiplay.kr/api/packages/PetDoc/npm" }

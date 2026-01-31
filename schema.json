@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "API Route Definition with Conditional Body (POST/PUT/PATCH)",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "properties": {
+      "path": { "type": "string" },
+      "method": {
+        "type": "string",
+        "enum": ["get", "post", "put", "delete", "patch", "head", "options"]
+      },
+      "param": {
+        "type": "object",
+        "additionalProperties": { "type": "string", "enum": ["string", "number", "boolean", "integer", "array", "object"] }
+      },
+      "query": {
+        "type": "object",
+        "additionalProperties": { "type": "string", "enum": ["string", "number", "boolean", "integer", "array", "object"] }
+      }
+    },
+    "required": ["path", "method"],
+    "if": {
+      "properties": {
+        "method": {
+          "enum": ["post", "put", "patch"]
+        }
+      }
+    },
+    "then": {
+      "properties": {
+        "body": {
+          "type": "object",
+          "description": "Body payload allowed for write operations",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["string", "number", "boolean", "integer", "array", "object"]
+          }
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "body": false
+      }
+    }
+  }
+}
