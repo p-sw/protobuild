@@ -3,7 +3,8 @@
   "module": "src/index.ts",
   "type": "module",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "protobuild": "bun dist/index.js"
   },
   "bin": {
     "protobuild": "./dist/index.js"
