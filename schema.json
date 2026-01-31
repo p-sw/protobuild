@@ -2,6 +2,27 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "API Route Definition with Conditional Body (POST/PUT/PATCH)",
   "type": "object",
+  "definitions": {
+    "scalar": {
+      "type": "string",
+      "enum": ["string", "number", "boolean", "integer"]
+    },
+    "value": {
+      "anyOf": [
+        { "$ref": "#/definitions/scalar" },
+        { "$ref": "#/definitions/object" },
+        { "$ref": "#/definitions/array" }
+      ]
+    },
+    "object": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/value" }
+    },
+    "array": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/value" }
+    }
+  },
   "additionalProperties": {
     "type": "object",
     "properties": {
@@ -12,11 +33,11 @@
       },
       "param": {
         "type": "object",
-        "additionalProperties": { "type": "string", "enum": ["string", "number", "boolean", "integer", "array", "object"] }
+        "additionalProperties": { "$ref": "#/definitions/value" }
       },
       "query": {
         "type": "object",
-        "additionalProperties": { "type": "string", "enum": ["string", "number", "boolean", "integer", "array", "object"] }
+        "additionalProperties": { "$ref": "#/definitions/value" }
       }
     },
     "required": ["path", "method"],
@@ -32,10 +53,7 @@
         "body": {
           "type": "object",
           "description": "Body payload allowed for write operations",
-          "additionalProperties": {
-            "type": "string",
-            "enum": ["string", "number", "boolean", "integer", "array", "object"]
-          }
+          "additionalProperties": { "$ref": "#/definitions/value" }
         }
       }
     },
