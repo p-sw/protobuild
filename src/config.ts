@@ -1,15 +1,21 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { isStringArray } from "./util.js";
+import { fileURLToPath } from "node:url";
+import { ajv, getValidator } from "./schema-validator.js";
 
-export type ProtobuildConfig = {
+export interface IConfig {
   input: string[];
   clientOutput: string;
-};
+}
+
+const configSchemaPath = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../protobuild.schema.json"
+);
 
 export function loadConfig(
   configPath: string = path.join(process.cwd(), ".protobuild.json")
-): ProtobuildConfig {
+): IConfig {
 
   if (!existsSync(configPath)) {
     throw new Error(`[protobuild] Config file not found: ${configPath}`);
@@ -30,24 +36,22 @@ export function loadConfig(
   }
 
   const record = parsed as Record<string, unknown>;
-  const { input: rawInput, clientOutput } = record;
-  const input =
-    rawInput === undefined ? ["src/**/*.proto.json"] : rawInput;
-
-  if (!isStringArray(input)) {
-    throw new Error(
-      `[protobuild] "input" must be an array of glob strings in ${configPath}`
-    );
-  }
-
-  if (typeof clientOutput !== "string" || clientOutput.trim().length === 0) {
-    throw new Error(
-      `[protobuild] "clientOutput" must be a non-empty string in ${configPath}`
-    );
-  }
-
-  return {
-    input,
-    clientOutput,
+  const normalized = {
+    ...record,
+    input: record.input ?? ["src/**/*.proto.json"],
   };
+
+  const validate = getValidator(configSchemaPath);
+
+  if (!validate(normalized)) {
+    const message = ajv.errorsText(validate.errors, { dataVar: "config" });
+    throw new Error(`[protobuild] Invalid config in ${configPath}: ${message}`);
+  }
+
+  const config: IConfig = {
+    input: normalized.input as string[],
+    clientOutput: normalized.clientOutput as string,
+  };
+
+  return config;
 }
