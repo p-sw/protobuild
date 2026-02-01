@@ -1,0 +1,12 @@
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["example/src/**/*.proto.json"],
+      "url": "./schema.json"
+    },
+    {
+      "fileMatch": ["example/.protobuild.json"],
+      "url": "./protobuild.schema.json"
+    }
+  ]
+}

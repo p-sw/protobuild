@@ -1,0 +1,34 @@
+{
+  "types": {
+    "loginToken": {
+      "token": "string"
+    }
+  },
+  "routes": {
+    "helloWorld": {
+      "path": "/hello/:name",
+      "method": "get",
+      "param": {
+        "name": "string"
+      },
+      "query": {
+        "exclamation": { "type": "boolean", "optional": true }
+      },
+      "returns": "string"
+    },
+    "login": {
+      "path": "/login",
+      "method": "post",
+      "body": {
+        "auth": {
+          "username": "string",
+          "password": "string"
+        }
+      },
+      "returns": {
+        "type": "or",
+        "or": [{ "type": "ref", "ref": "loginToken" }, "null"]
+      }
+    }
+  }
+}
