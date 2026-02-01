@@ -129,6 +129,20 @@ function isRecordValue(
   return (value as { type?: unknown }).type === "record";
 }
 
+function isLiteralValue(
+  value: ProtoValue,
+): value is { type: "literal"; scalar: "string" | "number" | "boolean"; value: string | number | boolean } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  if (!("type" in value) || !("scalar" in value) || !("value" in value)) {
+    return false;
+  }
+
+  return (value as { type?: unknown }).type === "literal";
+}
+
 function renderProtoValue(value: ProtoValue, indent: number): string {
   if (typeof value === "string") {
     return value;
@@ -159,6 +173,10 @@ function renderProtoValue(value: ProtoValue, indent: number): string {
 
   if (isRecordValue(value)) {
     return `Record<string, ${renderProtoValue(value.value, indent)}>`;
+  }
+
+  if (isLiteralValue(value)) {
+    return JSON.stringify(value.value);
   }
 
   if (Array.isArray(value)) {

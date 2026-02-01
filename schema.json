@@ -16,7 +16,8 @@
         { "$ref": "#/definitions/typedValue" },
         { "$ref": "#/definitions/ref" },
         { "$ref": "#/definitions/or" },
-        { "$ref": "#/definitions/record" }
+        { "$ref": "#/definitions/record" },
+        { "$ref": "#/definitions/literal" }
       ]
     },
     "typedValue": {
@@ -57,6 +58,30 @@
         "value": { "$ref": "#/definitions/value" }
       },
       "required": ["type", "value"]
+    },
+    "literal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "literal" },
+        "scalar": { "enum": ["string", "number", "boolean"] },
+        "value": {}
+      },
+      "required": ["type", "scalar", "value"],
+      "allOf": [
+        {
+          "if": { "properties": { "scalar": { "const": "string" } } },
+          "then": { "properties": { "value": { "type": "string" } } }
+        },
+        {
+          "if": { "properties": { "scalar": { "const": "number" } } },
+          "then": { "properties": { "value": { "type": "number" } } }
+        },
+        {
+          "if": { "properties": { "scalar": { "const": "boolean" } } },
+          "then": { "properties": { "value": { "type": "boolean" } } }
+        }
+      ]
     },
     "object": {
       "type": "object",

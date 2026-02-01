@@ -24,7 +24,8 @@ export type ProtoValue =
   | ProtoTypedValue
   | ProtoRef
   | ProtoOr
-  | ProtoRecord;
+  | ProtoRecord
+  | ProtoLiteral;
 
 export interface ProtoObject {
   [key: string]: ProtoValue;
@@ -55,6 +56,12 @@ export interface ProtoOr {
 export interface ProtoRecord {
   type: "record";
   value: ProtoValue;
+}
+
+export interface ProtoLiteral {
+  type: "literal";
+  scalar: "string" | "number" | "boolean";
+  value: string | number | boolean;
 }
 
 export type ProtoMethod =
