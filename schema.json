@@ -5,7 +5,7 @@
   "definitions": {
     "scalar": {
       "type": "string",
-      "enum": ["string", "number", "boolean", "integer", "null", "undefined"]
+      "enum": ["string", "number", "boolean", "null", "undefined"]
     },
     "value": {
       "anyOf": [
