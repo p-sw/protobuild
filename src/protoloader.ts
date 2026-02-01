@@ -21,6 +21,7 @@ export type ProtoValue =
   | ProtoScalarType
   | ProtoObject
   | ProtoArray
+  | ProtoArrayOf
   | ProtoTypedValue
   | ProtoRef
   | ProtoOr;
@@ -30,6 +31,11 @@ export interface ProtoObject {
 }
 
 export type ProtoArray = ProtoValue[];
+
+export interface ProtoArrayOf {
+  type: "array";
+  arrayOf: ProtoValue;
+}
 
 export interface ProtoTypedValue {
   type: ProtoValue;

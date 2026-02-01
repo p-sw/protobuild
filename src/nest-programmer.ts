@@ -87,6 +87,20 @@ function isRefValue(
   return (value as { type?: unknown }).type === "ref";
 }
 
+function isArrayType(
+  value: ProtoValue,
+): value is { type: "array"; arrayOf: ProtoValue } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  if (!("type" in value) || !("arrayOf" in value)) {
+    return false;
+  }
+
+  return (value as { type?: unknown }).type === "array";
+}
+
 function isOrValue(
   value: ProtoValue,
 ): value is { type: "or"; or: ProtoValue[] } {
@@ -115,6 +129,10 @@ function renderProtoValue(value: ProtoValue, indent: number): string {
 
   if (isRefValue(value)) {
     return value.ref;
+  }
+
+  if (isArrayType(value)) {
+    return `${renderProtoValue(value.arrayOf, indent)}[]`;
   }
 
   if (isOrValue(value)) {

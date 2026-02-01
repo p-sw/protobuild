@@ -12,6 +12,7 @@
         { "$ref": "#/definitions/scalar" },
         { "$ref": "#/definitions/object" },
         { "$ref": "#/definitions/array" },
+        { "$ref": "#/definitions/arrayType" },
         { "$ref": "#/definitions/typedValue" },
         { "$ref": "#/definitions/ref" },
         { "$ref": "#/definitions/or" }
@@ -54,6 +55,15 @@
     "array": {
       "type": "array",
       "items": { "$ref": "#/definitions/value" }
+    },
+    "arrayType": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "array" },
+        "arrayOf": { "$ref": "#/definitions/value" }
+      },
+      "required": ["type", "arrayOf"]
     },
     "route": {
       "type": "object",
