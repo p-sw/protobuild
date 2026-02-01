@@ -12,7 +12,8 @@
         "name": "string"
       },
       "query": {
-        "exclamation": { "type": "boolean", "optional": true }
+        "exclamation": "boolean",
+        "$optional": ["exclamation"]
       },
       "returns": "string"
     },

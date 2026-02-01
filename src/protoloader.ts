@@ -21,14 +21,14 @@ export type ProtoValue =
   | ProtoObject
   | ProtoArray
   | ProtoArrayOf
-  | ProtoTypedValue
   | ProtoRef
   | ProtoOr
   | ProtoRecord
   | ProtoLiteral;
 
 export interface ProtoObject {
-  [key: string]: ProtoValue;
+  $optional?: string[];
+  [key: string]: ProtoValue | string[] | undefined;
 }
 
 export type ProtoArray = ProtoValue[];
@@ -36,11 +36,6 @@ export type ProtoArray = ProtoValue[];
 export interface ProtoArrayOf {
   type: "array";
   arrayOf: ProtoValue;
-}
-
-export interface ProtoTypedValue {
-  type: ProtoValue;
-  optional?: boolean;
 }
 
 export interface ProtoRef {
@@ -76,9 +71,9 @@ export type ProtoMethod =
 export interface IProtoRoute {
   path: string;
   method: ProtoMethod;
-  param?: Record<string, ProtoValue>;
-  query?: Record<string, ProtoValue>;
-  body?: Record<string, ProtoValue>;
+  param?: ProtoObject;
+  query?: ProtoObject;
+  body?: ProtoObject;
   returns?: ProtoValue;
 }
 

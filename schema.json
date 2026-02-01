@@ -13,21 +13,11 @@
         { "$ref": "#/definitions/object" },
         { "$ref": "#/definitions/array" },
         { "$ref": "#/definitions/arrayType" },
-        { "$ref": "#/definitions/typedValue" },
         { "$ref": "#/definitions/ref" },
         { "$ref": "#/definitions/or" },
         { "$ref": "#/definitions/record" },
         { "$ref": "#/definitions/literal" }
       ]
-    },
-    "typedValue": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "type": { "$ref": "#/definitions/value" },
-        "optional": { "type": "boolean" }
-      },
-      "required": ["type"]
     },
     "ref": {
       "type": "object",
@@ -85,6 +75,12 @@
     },
     "object": {
       "type": "object",
+      "properties": {
+        "$optional": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
       "additionalProperties": { "$ref": "#/definitions/value" }
     },
     "array": {
@@ -109,12 +105,10 @@
           "enum": ["get", "post", "put", "delete", "patch", "head", "options"]
         },
         "param": {
-          "type": "object",
-          "additionalProperties": { "$ref": "#/definitions/value" }
+          "$ref": "#/definitions/object"
         },
         "query": {
-          "type": "object",
-          "additionalProperties": { "$ref": "#/definitions/value" }
+          "$ref": "#/definitions/object"
         },
         "returns": {
           "description": "Response payload schema.",
@@ -132,9 +126,8 @@
       "then": {
         "properties": {
           "body": {
-            "type": "object",
-            "description": "Body payload allowed for write operations",
-            "additionalProperties": { "$ref": "#/definitions/value" }
+            "$ref": "#/definitions/object",
+            "description": "Body payload allowed for write operations"
           }
         }
       },

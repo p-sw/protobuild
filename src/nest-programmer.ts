@@ -58,21 +58,6 @@ function renderObjectKey(key: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
 }
 
-function isTypedValue(
-  value: ProtoValue,
-): value is { type: ProtoValue; optional?: boolean } {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-
-  const keys = Object.keys(value);
-  if (!("type" in value)) {
-    return false;
-  }
-
-  return keys.every((key) => key === "type" || key === "optional");
-}
-
 function isRefValue(
   value: ProtoValue,
 ): value is { type: "ref"; ref: string } {
@@ -148,10 +133,6 @@ function renderProtoValue(value: ProtoValue, indent: number): string {
     return value;
   }
 
-  if (isTypedValue(value)) {
-    return renderProtoValue(value.type, indent);
-  }
-
   if (isRefValue(value)) {
     return value.ref;
   }
@@ -199,7 +180,11 @@ function renderProtoValue(value: ProtoValue, indent: number): string {
   }
 
   if (value && typeof value === "object") {
-    const entries = Object.entries(value);
+    const record = value as Record<string, ProtoValue | string[] | undefined>;
+    const optionalKeys = Array.isArray(record.$optional)
+      ? (record.$optional as string[])
+      : [];
+    const entries = Object.entries(record).filter(([key]) => key !== "$optional");
 
     if (entries.length === 0) {
       return "{}";
@@ -208,18 +193,11 @@ function renderProtoValue(value: ProtoValue, indent: number): string {
     const pad = " ".repeat(indent);
     const innerPad = " ".repeat(indent + 2);
     const lines = entries.map(([key, nestedValue]) => {
-      let optional = false;
-      let resolvedValue = nestedValue;
-
-      if (isTypedValue(nestedValue)) {
-        optional = Boolean(nestedValue.optional);
-        resolvedValue = nestedValue.type;
-      }
-
-      const optionalSuffix = optional ? "?" : "";
+      const optionalSuffix = optionalKeys.includes(key) ? "?" : "";
+      const resolvedValue = nestedValue ?? "undefined";
       return `${innerPad}${renderObjectKey(
         key,
-      )}${optionalSuffix}: ${renderProtoValue(resolvedValue, indent + 2)};`;
+      )}${optionalSuffix}: ${renderProtoValue(resolvedValue as ProtoValue, indent + 2)};`;
     });
 
     return `{\n${lines.join("\n")}\n${pad}}`;
