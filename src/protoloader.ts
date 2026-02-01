@@ -9,15 +9,42 @@ const schemaPath = path.resolve(
   "../schema.json"
 );
 
-export type ProtoScalarType = "string" | "number" | "boolean" | "integer";
+export type ProtoScalarType =
+  | "string"
+  | "number"
+  | "boolean"
+  | "integer"
+  | "null"
+  | "undefined";
 
-export type ProtoValue = ProtoScalarType | ProtoObject | ProtoArray;
+export type ProtoValue =
+  | ProtoScalarType
+  | ProtoObject
+  | ProtoArray
+  | ProtoTypedValue
+  | ProtoRef
+  | ProtoOr;
 
 export interface ProtoObject {
   [key: string]: ProtoValue;
 }
 
 export type ProtoArray = ProtoValue[];
+
+export interface ProtoTypedValue {
+  type: ProtoValue;
+  optional?: boolean;
+}
+
+export interface ProtoRef {
+  type: "ref";
+  ref: string;
+}
+
+export interface ProtoOr {
+  type: "or";
+  or: ProtoValue[];
+}
 
 export type ProtoMethod =
   | "get"
@@ -29,15 +56,18 @@ export type ProtoMethod =
   | "options";
 
 export interface IProtoRoute {
-  name: string;
   path: string;
   method: ProtoMethod;
   param?: Record<string, ProtoValue>;
   query?: Record<string, ProtoValue>;
   body?: Record<string, ProtoValue>;
+  returns?: ProtoValue;
 }
 
-export interface IProto extends Record<string, IProtoRoute> {}
+export interface IProto {
+  routes: Record<string, IProtoRoute>;
+  types?: Record<string, ProtoValue>;
+}
 
 export async function listProto(
   config: IConfig,

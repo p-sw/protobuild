@@ -1,4 +1,4 @@
-import Ajv, { type ValidateFunction } from "ajv";
+import Ajv, { type AnySchema, type ValidateFunction } from "ajv";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -15,10 +15,10 @@ export function getValidator(schemaPath: string): ValidateFunction {
   }
 
   const raw = readFileSync(resolvedPath, "utf8");
-  let schema: unknown;
+  let schema: AnySchema;
 
   try {
-    schema = JSON.parse(raw);
+    schema = JSON.parse(raw) as AnySchema;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(

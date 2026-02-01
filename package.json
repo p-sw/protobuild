@@ -1,6 +1,5 @@
 {
   "name": "protobuild",
-  "module": "src/index.ts",
   "type": "module",
   "scripts": {
     "build": "tsc",
