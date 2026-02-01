@@ -15,7 +15,8 @@
         { "$ref": "#/definitions/arrayType" },
         { "$ref": "#/definitions/typedValue" },
         { "$ref": "#/definitions/ref" },
-        { "$ref": "#/definitions/or" }
+        { "$ref": "#/definitions/or" },
+        { "$ref": "#/definitions/record" }
       ]
     },
     "typedValue": {
@@ -47,6 +48,15 @@
         }
       },
       "required": ["type", "or"]
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "record" },
+        "value": { "$ref": "#/definitions/value" }
+      },
+      "required": ["type", "value"]
     },
     "object": {
       "type": "object",

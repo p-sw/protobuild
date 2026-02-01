@@ -115,6 +115,20 @@ function isOrValue(
   return (value as { type?: unknown }).type === "or";
 }
 
+function isRecordValue(
+  value: ProtoValue,
+): value is { type: "record"; value: ProtoValue } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  if (!("type" in value) || !("value" in value)) {
+    return false;
+  }
+
+  return (value as { type?: unknown }).type === "record";
+}
+
 function renderProtoValue(value: ProtoValue, indent: number): string {
   if (typeof value === "string") {
     if (value === "integer") {
@@ -144,6 +158,10 @@ function renderProtoValue(value: ProtoValue, indent: number): string {
       .map((item) => renderProtoValue(item, indent))
       .join(" | ");
     return union || "never";
+  }
+
+  if (isRecordValue(value)) {
+    return `Record<string, ${renderProtoValue(value.value, indent)}>`;
   }
 
   if (Array.isArray(value)) {

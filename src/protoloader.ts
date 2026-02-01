@@ -24,7 +24,8 @@ export type ProtoValue =
   | ProtoArrayOf
   | ProtoTypedValue
   | ProtoRef
-  | ProtoOr;
+  | ProtoOr
+  | ProtoRecord;
 
 export interface ProtoObject {
   [key: string]: ProtoValue;
@@ -50,6 +51,11 @@ export interface ProtoRef {
 export interface ProtoOr {
   type: "or";
   or: ProtoValue[];
+}
+
+export interface ProtoRecord {
+  type: "record";
+  value: ProtoValue;
 }
 
 export type ProtoMethod =
