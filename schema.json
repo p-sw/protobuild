@@ -5,14 +5,47 @@
   "definitions": {
     "scalar": {
       "type": "string",
-      "enum": ["string", "number", "boolean", "integer"]
+      "enum": ["string", "number", "boolean", "integer", "null", "undefined"]
     },
     "value": {
       "anyOf": [
         { "$ref": "#/definitions/scalar" },
         { "$ref": "#/definitions/object" },
-        { "$ref": "#/definitions/array" }
+        { "$ref": "#/definitions/array" },
+        { "$ref": "#/definitions/typedValue" },
+        { "$ref": "#/definitions/ref" },
+        { "$ref": "#/definitions/or" }
       ]
+    },
+    "typedValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "$ref": "#/definitions/value" },
+        "optional": { "type": "boolean" }
+      },
+      "required": ["type"]
+    },
+    "ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "ref" },
+        "ref": { "type": "string" }
+      },
+      "required": ["type", "ref"]
+    },
+    "or": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "or" },
+        "or": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/value" }
+        }
+      },
+      "required": ["type", "or"]
     },
     "object": {
       "type": "object",
@@ -21,50 +54,62 @@
     "array": {
       "type": "array",
       "items": { "$ref": "#/definitions/value" }
+    },
+    "route": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string" },
+        "method": {
+          "type": "string",
+          "enum": ["get", "post", "put", "delete", "patch", "head", "options"]
+        },
+        "param": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/value" }
+        },
+        "query": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/value" }
+        },
+        "returns": {
+          "description": "Response payload schema.",
+          "$ref": "#/definitions/value"
+        }
+      },
+      "required": ["path", "method"],
+      "if": {
+        "properties": {
+          "method": {
+            "enum": ["post", "put", "patch"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "type": "object",
+            "description": "Body payload allowed for write operations",
+            "additionalProperties": { "$ref": "#/definitions/value" }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "body": false
+        }
+      }
     }
   },
-  "additionalProperties": {
-    "type": "object",
-    "properties": {
-      "name": {
-        "type": "string",
-        "description": "Method name."
-      },
-      "path": { "type": "string" },
-      "method": {
-        "type": "string",
-        "enum": ["get", "post", "put", "delete", "patch", "head", "options"]
-      },
-      "param": {
-        "type": "object",
-        "additionalProperties": { "$ref": "#/definitions/value" }
-      },
-      "query": {
-        "type": "object",
-        "additionalProperties": { "$ref": "#/definitions/value" }
-      }
+  "properties": {
+    "routes": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/route" }
     },
-    "required": ["name", "path", "method"],
-    "if": {
-      "properties": {
-        "method": {
-          "enum": ["post", "put", "patch"]
-        }
-      }
-    },
-    "then": {
-      "properties": {
-        "body": {
-          "type": "object",
-          "description": "Body payload allowed for write operations",
-          "additionalProperties": { "$ref": "#/definitions/value" }
-        }
-      }
-    },
-    "else": {
-      "properties": {
-        "body": false
-      }
+    "types": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/value" }
     }
-  }
+  },
+  "required": ["routes"],
+  "additionalProperties": false
 }
