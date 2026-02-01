@@ -27,8 +27,8 @@
         }
       },
       "returns": {
-        "type": "or",
-        "or": [{ "type": "ref", "ref": "loginToken" }, "null"]
+        "$type": "or",
+        "or": [{ "$type": "ref", "ref": "loginToken" }, "null"]
       }
     }
   }

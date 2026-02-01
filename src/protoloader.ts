@@ -34,27 +34,27 @@ export interface ProtoObject {
 export type ProtoArray = ProtoValue[];
 
 export interface ProtoArrayOf {
-  type: "array";
+  $type: "array";
   arrayOf: ProtoValue;
 }
 
 export interface ProtoRef {
-  type: "ref";
+  $type: "ref";
   ref: string;
 }
 
 export interface ProtoOr {
-  type: "or";
+  $type: "or";
   or: ProtoValue[];
 }
 
 export interface ProtoRecord {
-  type: "record";
+  $type: "record";
   value: ProtoValue;
 }
 
 export interface ProtoLiteral {
-  type: "literal";
+  $type: "literal";
   scalar: "string" | "number" | "boolean";
   value: string | number | boolean;
 }

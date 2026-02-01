@@ -23,41 +23,41 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "type": { "const": "ref" },
+        "$type": { "const": "ref" },
         "ref": { "type": "string" }
       },
-      "required": ["type", "ref"]
+      "required": ["$type", "ref"]
     },
     "or": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "type": { "const": "or" },
+        "$type": { "const": "or" },
         "or": {
           "type": "array",
           "items": { "$ref": "#/definitions/value" }
         }
       },
-      "required": ["type", "or"]
+      "required": ["$type", "or"]
     },
     "record": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "type": { "const": "record" },
+        "$type": { "const": "record" },
         "value": { "$ref": "#/definitions/value" }
       },
-      "required": ["type", "value"]
+      "required": ["$type", "value"]
     },
     "literal": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "type": { "const": "literal" },
+        "$type": { "const": "literal" },
         "scalar": { "enum": ["string", "number", "boolean"] },
         "value": {}
       },
-      "required": ["type", "scalar", "value"],
+      "required": ["$type", "scalar", "value"],
       "allOf": [
         {
           "if": { "properties": { "scalar": { "const": "string" } } },
@@ -91,10 +91,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "type": { "const": "array" },
+        "$type": { "const": "array" },
         "arrayOf": { "$ref": "#/definitions/value" }
       },
-      "required": ["type", "arrayOf"]
+      "required": ["$type", "arrayOf"]
     },
     "route": {
       "type": "object",

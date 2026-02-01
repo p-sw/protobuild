@@ -60,72 +60,76 @@ function renderObjectKey(key: string): string {
 
 function isRefValue(
   value: ProtoValue,
-): value is { type: "ref"; ref: string } {
+): value is { $type: "ref"; ref: string } {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return false;
   }
 
-  if (!("type" in value) || !("ref" in value)) {
+  if (!("$type" in value) || !("ref" in value)) {
     return false;
   }
 
-  return (value as { type?: unknown }).type === "ref";
+  return (value as { $type?: unknown }).$type === "ref";
 }
 
 function isArrayType(
   value: ProtoValue,
-): value is { type: "array"; arrayOf: ProtoValue } {
+): value is { $type: "array"; arrayOf: ProtoValue } {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return false;
   }
 
-  if (!("type" in value) || !("arrayOf" in value)) {
+  if (!("$type" in value) || !("arrayOf" in value)) {
     return false;
   }
 
-  return (value as { type?: unknown }).type === "array";
+  return (value as { $type?: unknown }).$type === "array";
 }
 
 function isOrValue(
   value: ProtoValue,
-): value is { type: "or"; or: ProtoValue[] } {
+): value is { $type: "or"; or: ProtoValue[] } {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return false;
   }
 
-  if (!("type" in value) || !("or" in value)) {
+  if (!("$type" in value) || !("or" in value)) {
     return false;
   }
 
-  return (value as { type?: unknown }).type === "or";
+  return (value as { $type?: unknown }).$type === "or";
 }
 
 function isRecordValue(
   value: ProtoValue,
-): value is { type: "record"; value: ProtoValue } {
+): value is { $type: "record"; value: ProtoValue } {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return false;
   }
 
-  if (!("type" in value) || !("value" in value)) {
+  if (!("$type" in value) || !("value" in value)) {
     return false;
   }
 
-  return (value as { type?: unknown }).type === "record";
+  return (value as { $type?: unknown }).$type === "record";
 }
 
 function isLiteralValue(
   value: ProtoValue,
-): value is { type: "literal"; scalar: "string" | "number" | "boolean"; value: string | number | boolean } {
+): value is {
+  $type: "literal";
+  scalar: "string" | "number" | "boolean";
+  value: string | number | boolean;
+} {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return false;
   }
 
-  if (!("type" in value) || !("scalar" in value) || !("value" in value)) {
+  if (!("$type" in value) || !("scalar" in value) || !("value" in value)) {
     return false;
   }
 
-  return (value as { type?: unknown }).type === "literal";
+  return (value as { $type?: unknown }).$type === "literal";
 }
 
 function renderProtoValue(value: ProtoValue, indent: number): string {
