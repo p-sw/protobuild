@@ -7,6 +7,7 @@ import { Get, Post } from "@nestjs/common";
 
 export type loginToken = {
   token: string;
+  password: string;
 };
 
 export function HelloWorld(): MethodDecorator {
@@ -38,5 +39,5 @@ export namespace Login {
       password: string;
     };
   };
-  export type Return = loginToken | null;
+  export type Return = Omit<loginToken, "password"> | null;
 }

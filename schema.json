@@ -15,6 +15,9 @@
         { "$ref": "#/definitions/arrayType" },
         { "$ref": "#/definitions/ref" },
         { "$ref": "#/definitions/or" },
+        { "$ref": "#/definitions/omit" },
+        { "$ref": "#/definitions/pick" },
+        { "$ref": "#/definitions/exclude" },
         { "$ref": "#/definitions/record" },
         { "$ref": "#/definitions/literal" }
       ]
@@ -39,6 +42,42 @@
         }
       },
       "required": ["$type", "or"]
+    },
+    "omit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$type": { "const": "omit" },
+        "of": { "$ref": "#/definitions/value" },
+        "keys": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["$type", "of", "keys"]
+    },
+    "pick": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$type": { "const": "pick" },
+        "of": { "$ref": "#/definitions/value" },
+        "keys": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["$type", "of", "keys"]
+    },
+    "exclude": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$type": { "const": "exclude" },
+        "from": { "$ref": "#/definitions/value" },
+        "of": { "$ref": "#/definitions/value" }
+      },
+      "required": ["$type", "from", "of"]
     },
     "record": {
       "type": "object",

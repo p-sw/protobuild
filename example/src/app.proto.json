@@ -1,7 +1,8 @@
 {
   "types": {
     "loginToken": {
-      "token": "string"
+      "token": "string",
+      "password": "string"
     }
   },
   "routes": {
@@ -28,7 +29,14 @@
       },
       "returns": {
         "$type": "or",
-        "or": [{ "$type": "ref", "ref": "loginToken" }, "null"]
+        "or": [
+          {
+            "$type": "omit",
+            "of": { "$type": "ref", "ref": "loginToken" },
+            "keys": ["password"]
+          },
+          "null"
+        ]
       }
     }
   }

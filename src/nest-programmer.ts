@@ -114,6 +114,48 @@ function isRecordValue(
   return (value as { $type?: unknown }).$type === "record";
 }
 
+function isOmitValue(
+  value: ProtoValue,
+): value is { $type: "omit"; of: ProtoValue; keys: string[] } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  if (!("$type" in value) || !("of" in value) || !("keys" in value)) {
+    return false;
+  }
+
+  return (value as { $type?: unknown }).$type === "omit";
+}
+
+function isPickValue(
+  value: ProtoValue,
+): value is { $type: "pick"; of: ProtoValue; keys: string[] } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  if (!("$type" in value) || !("of" in value) || !("keys" in value)) {
+    return false;
+  }
+
+  return (value as { $type?: unknown }).$type === "pick";
+}
+
+function isExcludeValue(
+  value: ProtoValue,
+): value is { $type: "exclude"; from: ProtoValue; of: ProtoValue } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  if (!("$type" in value) || !("from" in value) || !("of" in value)) {
+    return false;
+  }
+
+  return (value as { $type?: unknown }).$type === "exclude";
+}
+
 function isLiteralValue(
   value: ProtoValue,
 ): value is {
@@ -158,6 +200,23 @@ function renderProtoValue(value: ProtoValue, indent: number): string {
 
   if (isRecordValue(value)) {
     return `Record<string, ${renderProtoValue(value.value, indent)}>`;
+  }
+
+  if (isOmitValue(value)) {
+    const keys = value.keys.map((key) => JSON.stringify(key)).join(" | ") || "never";
+    return `Omit<${renderProtoValue(value.of, indent)}, ${keys}>`;
+  }
+
+  if (isPickValue(value)) {
+    const keys = value.keys.map((key) => JSON.stringify(key)).join(" | ") || "never";
+    return `Pick<${renderProtoValue(value.of, indent)}, ${keys}>`;
+  }
+
+  if (isExcludeValue(value)) {
+    return `Exclude<${renderProtoValue(value.from, indent)}, ${renderProtoValue(
+      value.of,
+      indent,
+    )}>`;
   }
 
   if (isLiteralValue(value)) {

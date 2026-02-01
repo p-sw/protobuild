@@ -23,6 +23,9 @@ export type ProtoValue =
   | ProtoArrayOf
   | ProtoRef
   | ProtoOr
+  | ProtoOmit
+  | ProtoPick
+  | ProtoExclude
   | ProtoRecord
   | ProtoLiteral;
 
@@ -46,6 +49,24 @@ export interface ProtoRef {
 export interface ProtoOr {
   $type: "or";
   or: ProtoValue[];
+}
+
+export interface ProtoOmit {
+  $type: "omit";
+  of: ProtoValue;
+  keys: string[];
+}
+
+export interface ProtoPick {
+  $type: "pick";
+  of: ProtoValue;
+  keys: string[];
+}
+
+export interface ProtoExclude {
+  $type: "exclude";
+  from: ProtoValue;
+  of: ProtoValue;
 }
 
 export interface ProtoRecord {
