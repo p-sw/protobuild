@@ -4,3 +4,4 @@ bunfig.toml
 node_modules
 example
 .vscode
+.env
