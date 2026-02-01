@@ -131,9 +131,6 @@ function isRecordValue(
 
 function renderProtoValue(value: ProtoValue, indent: number): string {
   if (typeof value === "string") {
-    if (value === "integer") {
-      return "number";
-    }
     return value;
   }
 

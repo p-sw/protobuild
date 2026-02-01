@@ -13,7 +13,6 @@ export type ProtoScalarType =
   | "string"
   | "number"
   | "boolean"
-  | "integer"
   | "null"
   | "undefined";
 
