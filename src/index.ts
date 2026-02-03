@@ -3,6 +3,11 @@ import path from "node:path";
 import { Command } from "commander";
 import { loadConfig } from "./config.js";
 import { writeProtoModule } from "./nest-programmer.js";
+import {
+  writeProtoClient,
+  writeProtoClientHelpers,
+  writeProtoClientIndex,
+} from "./client-programmer.js";
 import { listProto, readProto } from "./protoloader.js";
 
 const program = new Command();
@@ -38,7 +43,21 @@ async function main() {
         const proto = readProto(protoPath);
         const outputPath = writeProtoModule(proto, protoPath);
         console.log(`[protobuild] Wrote ${outputPath}`);
+        const clientPath = writeProtoClient(
+          proto,
+          protoPath,
+          config.clientOutput,
+        );
+        console.log(`[protobuild] Wrote ${clientPath}`);
       }
+
+      const clientHelpersPath = writeProtoClientHelpers(config.clientOutput);
+      console.log(`[protobuild] Wrote ${clientHelpersPath}`);
+      const clientIndexPath = writeProtoClientIndex(
+        protoPaths,
+        config.clientOutput,
+      );
+      console.log(`[protobuild] Wrote ${clientIndexPath}`);
     });
 
   await program.parseAsync(process.argv);

@@ -5,39 +5,40 @@
 
 import { Get, Post } from "@nestjs/common";
 
+
 export type loginToken = {
-  token: string;
-  password: string;
+    token: string;
+    password: string;
 };
 
+
 export function HelloWorld(): MethodDecorator {
-  return Get(HelloWorld.path);
+    return Get(HelloWorld.path);
+}
+export namespace HelloWorld {
+    export const method = "get" as const;
+    export const path = "/hello/:name";
+    export type Param = {
+        name: string;
+    };
+    export type Query = {
+        exclamation?: boolean;
+    };
+    export type Return = string;
 }
 
-export namespace HelloWorld {
-  export const method = "get" as const;
-  export const path = "/hello/:name";
-  export type Param = {
-    name: string;
-  };
-  export type Query = {
-    exclamation?: boolean;
-  };
-  export type Return = string;
-}
 
 export function Login(): MethodDecorator {
-  return Post(Login.path);
+    return Post(Login.path);
 }
-
 export namespace Login {
-  export const method = "post" as const;
-  export const path = "/login";
-  export type Body = {
-    auth: {
-      username: string;
-      password: string;
+    export const method = "post" as const;
+    export const path = "/login";
+    export type Body = {
+        auth: {
+            username: string;
+            password: string;
+        };
     };
-  };
-  export type Return = Omit<loginToken, "password"> | null;
+    export type Return = Omit<loginToken, "password"> | null;
 }
