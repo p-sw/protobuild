@@ -1,4 +1,4 @@
 {
-  "input": ["src/**/*.proto.json"],
+  "input": ["src/**/*.pr"],
   "clientOutput": "./client"
 }

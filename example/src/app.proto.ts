@@ -4,12 +4,17 @@
 /*********************************************/
 
 import { Get, Post } from "@nestjs/common";
+import { z } from "zod";
 
 
 export type loginToken = {
     token: string;
     password: string;
 };
+export const loginTokenSchema = z.object({
+    token: z.string(),
+    password: z.string()
+});
 
 
 export function HelloWorld(): MethodDecorator {
@@ -25,6 +30,13 @@ export namespace HelloWorld {
         exclamation?: boolean;
     };
     export type Return = string;
+    export const ParamSchema = z.object({
+        name: z.string()
+    });
+    export const QuerySchema = z.object({
+        exclamation: z.boolean().optional()
+    });
+    export const ReturnSchema = z.string();
 }
 
 
@@ -41,4 +53,16 @@ export namespace Login {
         };
     };
     export type Return = Omit<loginToken, "password"> | null;
+    export const BodySchema = z.object({
+        auth: z.object({
+            username: z.string().min(3).max(30),
+            password: z.string().min(8)
+        })
+    });
+    export const ReturnSchema = z.union([
+        loginTokenSchema.omit({
+            password: true
+        }),
+        z.null()
+    ]);
 }

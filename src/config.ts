@@ -38,7 +38,7 @@ export function loadConfig(
   const record = parsed as Record<string, unknown>;
   const normalized: Record<string, unknown> = {
     ...record,
-    input: record.input ?? ["src/**/*.proto.json"],
+    input: record.input ?? ["src/**/*.pr"],
   };
 
   const validate = getValidator(configSchemaPath);

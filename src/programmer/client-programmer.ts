@@ -1,7 +1,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Statement, TypeNode } from "typescript";
-import type { IProto, IProtoRoute, ProtoMethod, ProtoValue } from "./protoloader.js";
+import type {
+  IProto,
+  IProtoRoute,
+  ProtoMethod,
+  ProtoValue,
+} from "../protoloader.js";
 import {
   createArrayType,
   createCallExpression,
@@ -9,6 +14,7 @@ import {
   createExportedTypeAlias,
   createIdentifier,
   createImportDeclaration,
+  createIntersectionType,
   createLiteralType,
   createPropertyAccessExpression,
   createPropertyName,
@@ -66,11 +72,8 @@ function getPascalRouteName(routeKey: string, index: number): string {
 
 function getProtoBaseName(protoJsonPath: string): string {
   const base = path.basename(protoJsonPath);
-  if (base.endsWith(".proto.json")) {
-    return base.slice(0, -".proto.json".length);
-  }
-  if (base.endsWith(".json")) {
-    return base.slice(0, -".json".length);
+  if (base.endsWith(".pr")) {
+    return base.slice(0, -".pr".length);
   }
   return base;
 }
@@ -96,9 +99,7 @@ function getClientHelpersImportPath(): string {
   return "./_client-helpers.js";
 }
 
-function isRefValue(
-  value: ProtoValue,
-): value is { $type: "ref"; ref: string } {
+function isRefValue(value: ProtoValue): value is { $type: "ref"; ref: string } {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return false;
   }
@@ -136,6 +137,20 @@ function isOrValue(
   }
 
   return (value as { $type?: unknown }).$type === "or";
+}
+
+function isAndValue(
+  value: ProtoValue,
+): value is { $type: "and"; and: ProtoValue[] } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  if (!("$type" in value) || !("and" in value)) {
+    return false;
+  }
+
+  return (value as { $type?: unknown }).$type === "and";
 }
 
 function isRecordValue(
@@ -194,9 +209,7 @@ function isExcludeValue(
   return (value as { $type?: unknown }).$type === "exclude";
 }
 
-function isLiteralValue(
-  value: ProtoValue,
-): value is {
+function isLiteralValue(value: ProtoValue): value is {
   $type: "literal";
   scalar: "string" | "number" | "boolean";
   value: string | number | boolean;
@@ -234,6 +247,12 @@ function renderProtoValue(value: ProtoValue): TypeNode {
 
   if (isOrValue(value)) {
     return createUnionType(value.or.map((item) => renderProtoValue(item)));
+  }
+
+  if (isAndValue(value)) {
+    return createIntersectionType(
+      value.and.map((item) => renderProtoValue(item)),
+    );
   }
 
   if (isRecordValue(value)) {
@@ -282,11 +301,16 @@ function renderProtoValue(value: ProtoValue): TypeNode {
   }
 
   if (value && typeof value === "object") {
-    const record = value as Record<string, ProtoValue | string[] | undefined>;
+    const record = value as Record<
+      string,
+      ProtoValue | string[] | Record<string, unknown> | undefined
+    >;
     const optionalKeys = Array.isArray(record.$optional)
       ? (record.$optional as string[])
       : [];
-    const entries = Object.entries(record).filter(([key]) => key !== "$optional");
+    const entries = Object.entries(record).filter(
+      ([key]) => key !== "$optional" && key !== "$zod",
+    );
 
     if (entries.length === 0) {
       return createTypeLiteral([]);
@@ -436,7 +460,10 @@ function createHelperFunctions(): Statement[] {
         ts.SyntaxKind.ExclamationToken,
         queryId,
       ),
-      ts.factory.createBlock([createReturnStatement(createStringLiteral(""))], true),
+      ts.factory.createBlock(
+        [createReturnStatement(createStringLiteral(""))],
+        true,
+      ),
       undefined,
     ),
     ts.factory.createVariableStatement(
@@ -447,7 +474,11 @@ function createHelperFunctions(): Statement[] {
             searchParamsId,
             undefined,
             undefined,
-            ts.factory.createNewExpression(createIdentifier("URLSearchParams"), undefined, []),
+            ts.factory.createNewExpression(
+              createIdentifier("URLSearchParams"),
+              undefined,
+              [],
+            ),
           ),
         ],
         ts.NodeFlags.Const,
@@ -457,7 +488,10 @@ function createHelperFunctions(): Statement[] {
       createCallExpression(
         createPropertyAccessExpression(
           createCallExpression(
-            createPropertyAccessExpression(createIdentifier("Object"), "entries"),
+            createPropertyAccessExpression(
+              createIdentifier("Object"),
+              "entries",
+            ),
             [queryId],
           ),
           "forEach",
@@ -507,7 +541,10 @@ function createHelperFunctions(): Statement[] {
                       ts.factory.createNull(),
                     ),
                   ),
-                  ts.factory.createBlock([ts.factory.createReturnStatement()], true),
+                  ts.factory.createBlock(
+                    [ts.factory.createReturnStatement()],
+                    true,
+                  ),
                   undefined,
                 ),
                 ts.factory.createExpressionStatement(
@@ -575,7 +612,10 @@ function createHelperFunctions(): Statement[] {
     undefined,
     "baseUrl",
     undefined,
-    createUnionType([createTypeFromName("string"), createTypeFromName("undefined")]),
+    createUnionType([
+      createTypeFromName("string"),
+      createTypeFromName("undefined"),
+    ]),
   );
   const pathParam = ts.factory.createParameterDeclaration(
     undefined,
@@ -608,7 +648,9 @@ function createHelperFunctions(): Statement[] {
             queryStringId,
             undefined,
             undefined,
-            createCallExpression(createIdentifier("buildQuery"), [buildUrlQueryId]),
+            createCallExpression(createIdentifier("buildQuery"), [
+              buildUrlQueryId,
+            ]),
           ),
         ],
         ts.NodeFlags.Const,
@@ -635,7 +677,11 @@ function createHelperFunctions(): Statement[] {
     ),
     createReturnStatement(
       ts.factory.createBinaryExpression(
-        ts.factory.createBinaryExpression(baseUrlId, ts.SyntaxKind.PlusToken, pathId),
+        ts.factory.createBinaryExpression(
+          baseUrlId,
+          ts.SyntaxKind.PlusToken,
+          pathId,
+        ),
         ts.SyntaxKind.PlusToken,
         queryStringId,
       ),
@@ -772,7 +818,12 @@ function createClientMethodFunction(
     );
   }
 
-  statements.push(pathDeclaration, urlDeclaration, fetcherDeclaration, initDeclaration);
+  statements.push(
+    pathDeclaration,
+    urlDeclaration,
+    fetcherDeclaration,
+    initDeclaration,
+  );
 
   if (bodyExpr) {
     statements.push(
@@ -786,7 +837,10 @@ function createClientMethodFunction(
           [
             ts.factory.createExpressionStatement(
               ts.factory.createBinaryExpression(
-                createPropertyAccessExpression(createIdentifier("init"), "body"),
+                createPropertyAccessExpression(
+                  createIdentifier("init"),
+                  "body",
+                ),
                 ts.SyntaxKind.EqualsToken,
                 createCallExpression(createIdentifier("JSON.stringify"), [
                   bodyExpr,
@@ -795,7 +849,10 @@ function createClientMethodFunction(
             ),
             ts.factory.createExpressionStatement(
               ts.factory.createBinaryExpression(
-                createPropertyAccessExpression(createIdentifier("init"), "headers"),
+                createPropertyAccessExpression(
+                  createIdentifier("init"),
+                  "headers",
+                ),
                 ts.SyntaxKind.EqualsToken,
                 ts.factory.createObjectLiteralExpression(
                   [
@@ -850,7 +907,10 @@ function createClientMethodFunction(
       ts.factory.createAsExpression(
         ts.factory.createAwaitExpression(
           createCallExpression(
-            createPropertyAccessExpression(createIdentifier("response"), "json"),
+            createPropertyAccessExpression(
+              createIdentifier("response"),
+              "json",
+            ),
             [],
           ),
         ),
@@ -899,10 +959,7 @@ function createControllerStatement(
           controllerName,
           undefined,
           undefined,
-          ts.factory.createObjectLiteralExpression(
-            controllerProperties,
-            true,
-          ),
+          ts.factory.createObjectLiteralExpression(controllerProperties, true),
         ),
       ],
       ts.NodeFlags.Const,
