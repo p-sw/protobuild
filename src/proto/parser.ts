@@ -139,13 +139,37 @@ const methodTypes = new Set<ProtoMethod>([
 ]);
 
 const bodyMethods = new Set<ProtoMethod>(["post", "put", "patch"]);
+const strictIdentifierPattern = /^[A-Za-z0-9_]+$/;
+const httpPathSegmentPattern = /^[A-Za-z0-9._~!$&'()*+,;=:@%-]*$/;
 
 export class ProtoParseError extends Error {
-  constructor(message: string, token: Token, sourceName?: string) {
+  readonly startIndex: number;
+  readonly endIndex: number;
+
+  constructor(
+    message: string,
+    token: Token,
+    sourceName?: string,
+    endToken: Token = token,
+  ) {
     const location = `${token.line}:${token.column}`;
     const prefix = sourceName ? `${sourceName}:${location}` : location;
     super(`[protobuild] Proto parse error at ${prefix}: ${message}`);
     this.name = "ProtoParseError";
+    this.startIndex = token.index;
+    this.endIndex = endToken.index + Math.max(1, endToken.value.length);
+  }
+}
+
+export class ProtoMultiParseError extends Error {
+  readonly errors: ProtoParseError[];
+
+  constructor(errors: ProtoParseError[]) {
+    const first = errors[0];
+    const message = first ? first.message : "[protobuild] Proto parse error.";
+    super(message);
+    this.name = "ProtoMultiParseError";
+    this.errors = errors;
   }
 }
 
@@ -153,6 +177,8 @@ class Parser {
   private tokens: Token[];
   private index = 0;
   private sourceName?: string;
+  private referencedTypes: Array<{ name: string; token: Token }> = [];
+  private semanticErrors: ProtoParseError[] = [];
 
   constructor(source: string, sourceName?: string) {
     this.tokens = lexProto(source);
@@ -205,6 +231,8 @@ class Parser {
     if (controller) {
       proto.controller = controller;
     }
+    this.validateReferencedTypes(types);
+    this.throwIfSemanticErrors();
     return proto;
   }
 
@@ -215,14 +243,16 @@ class Parser {
   }
 
   private parseInterface(): { name: string; value: ProtoValue } {
-    const name = this.expectIdentifier("interface name");
+    const nameToken = this.expectIdentifierToken("interface name");
+    const name = this.assertStrictIdentifier(nameToken, "interface name");
     const value = this.parseObjectType();
     this.matchSymbol(";");
     return { name, value };
   }
 
   private parseRoute(): { name: string; route: IProtoRoute } {
-    const name = this.expectIdentifier("route name");
+    const nameToken = this.expectIdentifierToken("route name");
+    const name = this.assertStrictIdentifier(nameToken, "route name");
     this.expectSymbol("@", "route method separator");
     const methodToken = this.expectIdentifier("route method");
     const method = methodToken.toLowerCase() as ProtoMethod;
@@ -274,7 +304,16 @@ class Parser {
         if (route.body) {
           this.error("Duplicate body declaration.");
         }
+        const bodyStartToken = this.previous();
         route.body = this.parseObjectType();
+        const bodyEndToken = this.previous();
+        if (!bodyMethods.has(route.method)) {
+          this.addSemanticError(
+            `Route "${name}" has a body but method "${route.method}" does not allow one.`,
+            bodyStartToken,
+            bodyEndToken,
+          );
+        }
         this.matchSymbol(";");
         continue;
       }
@@ -303,11 +342,6 @@ class Parser {
     if (!route.path) {
       this.error(`Route "${name}" is missing a path declaration.`);
     }
-    if (route.body && !bodyMethods.has(route.method)) {
-      this.error(
-        `Route "${name}" has a body but method "${route.method}" does not allow one.`,
-      );
-    }
     if (throwEntries.length > 0) {
       route.throws = throwEntries;
     }
@@ -321,7 +355,23 @@ class Parser {
       this.error("Throws declaration requires status and type.");
     }
     while (true) {
-      const status = this.expectNumber("throws status code");
+      const statusToken = this.peek();
+      if (statusToken.type !== "number") {
+        this.error("Expected throws status code.");
+      }
+      this.advance();
+      const status = Number(statusToken.value);
+      if (
+        Number.isNaN(status) ||
+        !Number.isInteger(status) ||
+        status < 400 ||
+        status > 599
+      ) {
+        this.addSemanticError(
+          `Unexpected throws status code "${statusToken.value}". Expected an HTTP error status code between 400 and 599.`,
+          statusToken,
+        );
+      }
       const type = this.parseType();
       entries.push({ status, type });
       if (!this.matchSymbol(",")) {
@@ -333,9 +383,13 @@ class Parser {
 
   private parsePath(): string {
     const token = this.peek();
-    if (token.type === "path" || token.type === "string") {
+    if (
+      token.type === "path" ||
+      token.type === "string" ||
+      token.type === "identifier"
+    ) {
       this.advance();
-      return token.value;
+      return this.assertValidHttpPath(token);
     }
     this.error("Expected a path literal or string.");
   }
@@ -351,7 +405,8 @@ class Parser {
         continue;
       }
 
-      const name = this.expectIdentifier("property name");
+      const nameToken = this.expectIdentifierToken("property name");
+      const name = this.assertStrictIdentifier(nameToken, "property name");
       let isOptional = false;
       if (this.matchSymbol("?")) {
         isOptional = true;
@@ -477,6 +532,7 @@ class Parser {
         return this.finishRecordType();
       }
 
+      this.referencedTypes.push({ name, token });
       return { $type: "ref", ref: name };
     }
 
@@ -561,7 +617,8 @@ class Parser {
       if (this.matchSymbol(",") || this.matchSymbol(";")) {
         continue;
       }
-      const name = this.expectIdentifier("property name");
+      const nameToken = this.expectIdentifierToken("property name");
+      const name = this.assertStrictIdentifier(nameToken, "property name");
       let isOptional = false;
       if (this.matchSymbol("?")) {
         isOptional = true;
@@ -717,6 +774,38 @@ class Parser {
     };
   }
 
+  private validateReferencedTypes(types: Record<string, ProtoValue>): void {
+    for (const reference of this.referencedTypes) {
+      if (types[reference.name]) {
+        continue;
+      }
+      this.addSemanticError(
+        `Undefined interface "${reference.name}".`,
+        reference.token,
+      );
+    }
+  }
+
+  private addSemanticError(
+    message: string,
+    startToken: Token,
+    endToken: Token = startToken,
+  ): void {
+    this.semanticErrors.push(
+      new ProtoParseError(message, startToken, this.sourceName, endToken),
+    );
+  }
+
+  private throwIfSemanticErrors(): void {
+    if (this.semanticErrors.length === 0) {
+      return;
+    }
+    if (this.semanticErrors.length === 1) {
+      throw this.semanticErrors[0]!;
+    }
+    throw new ProtoMultiParseError(this.semanticErrors);
+  }
+
   private isOrValue(value: ProtoValue): value is { $type: "or"; or: ProtoValue[] } {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       return false;
@@ -763,25 +852,56 @@ class Parser {
   }
 
   private expectIdentifier(context: string): string {
+    return this.expectIdentifierToken(context).value;
+  }
+
+  private expectIdentifierToken(context: string): Token {
     const token = this.peek();
     if (token.type === "identifier") {
       this.advance();
-      return token.value;
+      return token;
     }
     this.error(`Expected ${context}.`);
   }
 
-  private expectNumber(context: string): number {
-    const token = this.peek();
-    if (token.type === "number") {
-      this.advance();
-      const value = Number(token.value);
-      if (Number.isNaN(value)) {
-        this.error(`Invalid ${context}.`);
-      }
-      return value;
+  private assertStrictIdentifier(token: Token, context: string): string {
+    const value = token.value;
+    if (!strictIdentifierPattern.test(value)) {
+      throw new ProtoParseError(
+        `Invalid ${context} "${value}". Only letters, numbers, and underscore are allowed.`,
+        token,
+        this.sourceName,
+      );
     }
-    this.error(`Expected ${context}.`);
+    return value;
+  }
+
+  private assertValidHttpPath(token: Token): string {
+    const value = token.value;
+    if (!value.startsWith("/")) {
+      throw new ProtoParseError(
+        `Invalid path "${value}". Path must start with "/".`,
+        token,
+        this.sourceName,
+      );
+    }
+
+    const segments = value.split("/");
+    for (let i = 1; i < segments.length; i += 1) {
+      const segment = segments[i]!;
+      if (segment.startsWith(":")) {
+        continue;
+      }
+      if (!httpPathSegmentPattern.test(segment)) {
+        throw new ProtoParseError(
+          `Invalid path "${value}". Contains unsupported characters for HTTP path.`,
+          token,
+          this.sourceName,
+        );
+      }
+    }
+
+    return value;
   }
 
   private peek(): Token {
@@ -794,6 +914,11 @@ class Parser {
       this.index += 1;
     }
     return token;
+  }
+
+  private previous(): Token {
+    const prev = this.tokens[Math.max(0, this.index - 1)];
+    return prev ?? this.tokens[this.tokens.length - 1]!;
   }
 
   private isAtEnd(): boolean {

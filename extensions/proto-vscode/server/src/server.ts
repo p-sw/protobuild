@@ -20,6 +20,8 @@ interface ParserModule {
   parseProtoSource: (source: string, sourceName?: string) => unknown;
 }
 
+type HelperName = "omit" | "pick" | "exclude";
+
 const connection = createConnection(ProposedFeatures.all);
 const documents = new TextDocuments(TextDocument);
 
@@ -56,6 +58,48 @@ const keywordCompletions: CompletionItem[] = [
   kind: CompletionItemKind.Keyword,
 }));
 
+const typeKeywordLabels = new Set([
+  "string",
+  "number",
+  "boolean",
+  "null",
+  "undefined",
+  "object",
+  "record",
+  "omit",
+  "pick",
+  "exclude",
+]);
+
+const nonTypeDeclarationKeywords = new Set([
+  "controller",
+  "interface",
+  "route",
+  "path",
+  "param",
+  "query",
+  "body",
+  "return",
+  "returns",
+  "throws",
+  "get",
+  "post",
+  "put",
+  "delete",
+  "patch",
+  "head",
+  "options",
+]);
+
+const routeFieldLabels = new Set([
+  "path",
+  "param",
+  "query",
+  "body",
+  "throws",
+  "returns",
+]);
+
 const hoverDocs: Record<string, string> = {
   controller: "Declare default controller name: `controller AppController;`",
   interface: "Declare reusable type block: `interface User { ... }`",
@@ -80,14 +124,48 @@ connection.onInitialize((_params: InitializeParams) => ({
     textDocumentSync: TextDocumentSyncKind.Incremental,
     completionProvider: {
       resolveProvider: false,
-      triggerCharacters: ["@", " ", ":", "{"],
+      triggerCharacters: ["@", " ", ":", "{", ",", "|"],
     },
     hoverProvider: true,
     documentFormattingProvider: true,
   },
 }));
 
-connection.onCompletion(() => keywordCompletions);
+connection.onCompletion((params) => {
+  const document = documents.get(params.textDocument.uri);
+  const interfaceCompletions = document
+    ? collectInterfaceCompletions(document.getText())
+    : [];
+  const byLabel = new Map<string, CompletionItem>();
+  for (const item of keywordCompletions) {
+    byLabel.set(item.label, item);
+  }
+  for (const item of interfaceCompletions) {
+    if (!byLabel.has(item.label)) {
+      byLabel.set(item.label, item);
+    }
+  }
+
+  const completions = Array.from(byLabel.values());
+  if (!document) {
+    return completions;
+  }
+
+  const helperKeyCompletions = getTypeHelperKeyCompletions(document, params.position);
+  if (helperKeyCompletions.length > 0) {
+    return helperKeyCompletions;
+  }
+
+  if (isTypePosition(document, params.position)) {
+    return prioritizeTypeCompletions(completions.filter(isTypeCompletion));
+  }
+
+  if (isRouteFieldPosition(document, params.position)) {
+    return completions.filter(isRouteFieldCompletion);
+  }
+
+  return completions.filter((item) => !isTypeCompletion(item));
+});
 
 connection.onHover((params): Hover | null => {
   const document = documents.get(params.textDocument.uri);
@@ -160,7 +238,7 @@ async function validateTextDocument(document: TextDocument): Promise<void> {
   try {
     parser.parseProtoSource(document.getText(), toReadableSourceName(document.uri));
   } catch (error) {
-    diagnostics.push(toParseDiagnostic(error, document));
+    diagnostics.push(...toParseDiagnostics(error, document));
   }
 
   connection.sendDiagnostics({
@@ -169,17 +247,38 @@ async function validateTextDocument(document: TextDocument): Promise<void> {
   });
 }
 
+function toParseDiagnostics(error: unknown, document: TextDocument): Diagnostic[] {
+  const nested = getNestedParseErrors(error);
+  if (!nested) {
+    return [toParseDiagnostic(error, document)];
+  }
+  return nested.map((entry) => toParseDiagnostic(entry, document));
+}
+
+function getNestedParseErrors(error: unknown): unknown[] | null {
+  if (!error || typeof error !== "object") {
+    return null;
+  }
+  const errors = (error as { errors?: unknown }).errors;
+  if (!Array.isArray(errors) || errors.length === 0) {
+    return null;
+  }
+  return errors;
+}
+
 function toParseDiagnostic(error: unknown, document: TextDocument): Diagnostic {
   const message = error instanceof Error ? error.message : String(error);
 
   const matches = Array.from(message.matchAll(/:(\d+):(\d+):/g));
   const location = matches.length > 0 ? matches[matches.length - 1] : null;
+  const ranged = toParserErrorRange(error, document);
   const line = location ? Math.max(Number(location[1]) - 1, 0) : 0;
   const character = location ? Math.max(Number(location[2]) - 1, 0) : 0;
-
-  const start = { line, character };
-  const startOffset = document.offsetAt(start);
-  const end = document.positionAt(Math.min(startOffset + 1, document.getText().length));
+  const start = ranged?.start ?? { line, character };
+  const end = ranged?.end
+    ?? document.positionAt(
+      Math.min(document.offsetAt(start) + 1, document.getText().length),
+    );
   const diagnosticMessage = extractHumanReadableMessage(message, location?.index);
 
   return {
@@ -187,6 +286,38 @@ function toParseDiagnostic(error: unknown, document: TextDocument): Diagnostic {
     range: { start, end },
     message: diagnosticMessage,
     source: "proto-lsp",
+  };
+}
+
+function toParserErrorRange(
+  error: unknown,
+  document: TextDocument,
+): { start: Position; end: Position } | null {
+  if (!error || typeof error !== "object") {
+    return null;
+  }
+
+  const startIndex = (error as { startIndex?: unknown }).startIndex;
+  const endIndex = (error as { endIndex?: unknown }).endIndex;
+  if (
+    typeof startIndex !== "number" ||
+    !Number.isFinite(startIndex) ||
+    typeof endIndex !== "number" ||
+    !Number.isFinite(endIndex)
+  ) {
+    return null;
+  }
+
+  const textLength = document.getText().length;
+  const clampedStart = Math.min(Math.max(Math.floor(startIndex), 0), textLength);
+  const clampedEnd = Math.min(
+    Math.max(Math.floor(endIndex), clampedStart + 1),
+    textLength,
+  );
+
+  return {
+    start: document.positionAt(clampedStart),
+    end: document.positionAt(clampedEnd),
   };
 }
 
@@ -238,6 +369,440 @@ function getWordAtPosition(
   }
 
   return null;
+}
+
+function collectInterfaceCompletions(text: string): CompletionItem[] {
+  const names = new Set<string>();
+  const pattern = /\binterface\s+([A-Za-z_$][A-Za-z0-9_$]*)\b/g;
+
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    const name = match[1];
+    if (name) {
+      names.add(name);
+    }
+  }
+
+  return Array.from(names).map((name) => ({
+    label: name,
+    kind: CompletionItemKind.Interface,
+    detail: "Interface type",
+  }));
+}
+
+function prioritizeTypeCompletions(items: CompletionItem[]): CompletionItem[] {
+  return items.map((item) => {
+    const label = getCompletionLabel(item);
+    const prefix = isTypeCompletion(item) ? "0" : "1";
+
+    return {
+      ...item,
+      sortText: `${prefix}_${label}`,
+    };
+  });
+}
+
+function isTypeCompletion(item: CompletionItem): boolean {
+  if (item.kind === CompletionItemKind.Interface) {
+    return true;
+  }
+  return typeKeywordLabels.has(getCompletionLabel(item));
+}
+
+function getCompletionLabel(item: CompletionItem): string {
+  return String(item.label);
+}
+
+function getTypeHelperKeyCompletions(
+  document: TextDocument,
+  position: Position,
+): CompletionItem[] {
+  const prefix = document.getText({
+    start: { line: 0, character: 0 },
+    end: position,
+  });
+  const helperContext = getHelperKeyContext(prefix);
+  if (!helperContext?.sourceTypeName) {
+    return [];
+  }
+
+  const keyMap = collectInterfaceKeyMap(document.getText());
+  const keys = keyMap.get(helperContext.sourceTypeName);
+  if (!keys || keys.length === 0) {
+    return [];
+  }
+
+  return keys.map((key) => ({
+    label: key,
+    kind: CompletionItemKind.Field,
+    detail: `${helperContext.helper} key`,
+    sortText: `0_${key}`,
+  }));
+}
+
+function getHelperKeyContext(
+  prefix: string,
+): { helper: HelperName; sourceTypeName: string | null } | null {
+  const frames: Array<
+    | { kind: "group" }
+    | {
+      kind: "helper";
+      helper: HelperName;
+      argIndex: number;
+      sourceTypeName: string | null;
+    }
+  > = [];
+  let pendingHelper: HelperName | null = null;
+
+  for (const token of tokenizeContext(prefix)) {
+    if (token.type === "word") {
+      if (isHelperName(token.value)) {
+        pendingHelper = token.value;
+      } else {
+        pendingHelper = null;
+      }
+
+      const top = frames[frames.length - 1];
+      if (
+        top &&
+        top.kind === "helper" &&
+        top.argIndex === 0 &&
+        top.sourceTypeName === null
+      ) {
+        top.sourceTypeName = token.value;
+      }
+      continue;
+    }
+
+    if (token.value === "(") {
+      if (pendingHelper) {
+        frames.push({
+          kind: "helper",
+          helper: pendingHelper,
+          argIndex: 0,
+          sourceTypeName: null,
+        });
+        pendingHelper = null;
+        continue;
+      }
+      frames.push({ kind: "group" });
+      continue;
+    }
+
+    pendingHelper = null;
+    if (frames.length === 0) {
+      continue;
+    }
+
+    const top = frames[frames.length - 1]!;
+    if (token.value === "," && top.kind === "helper") {
+      top.argIndex += 1;
+      continue;
+    }
+
+    if (token.value === ")") {
+      frames.pop();
+    }
+  }
+
+  for (let i = frames.length - 1; i >= 0; i -= 1) {
+    const frame = frames[i]!;
+    if (frame.kind === "helper" && frame.argIndex >= 1) {
+      return {
+        helper: frame.helper,
+        sourceTypeName: frame.sourceTypeName,
+      };
+    }
+  }
+
+  return null;
+}
+
+function isHelperName(value: string): value is HelperName {
+  return value === "omit" || value === "pick" || value === "exclude";
+}
+
+function collectInterfaceKeyMap(text: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const tokens = tokenizeContext(text);
+
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (!token || token.type !== "word" || token.value !== "interface") {
+      continue;
+    }
+
+    const nameToken = tokens[index + 1];
+    const openToken = tokens[index + 2];
+    if (
+      !nameToken ||
+      nameToken.type !== "word" ||
+      !openToken ||
+      openToken.type !== "symbol" ||
+      openToken.value !== "{"
+    ) {
+      continue;
+    }
+
+    const parsed = collectTopLevelObjectKeys(tokens, index + 2);
+    out.set(nameToken.value, parsed.keys);
+    index = parsed.endTokenIndex;
+  }
+
+  return out;
+}
+
+function collectTopLevelObjectKeys(
+  tokens: ContextToken[],
+  openBraceIndex: number,
+): { keys: string[]; endTokenIndex: number } {
+  const keys = new Set<string>();
+  let depth = 1;
+  let expectFieldName = true;
+
+  for (let index = openBraceIndex + 1; index < tokens.length; index += 1) {
+    const token = tokens[index]!;
+
+    if (token.type === "symbol" && token.value === "{") {
+      depth += 1;
+      continue;
+    }
+
+    if (token.type === "symbol" && token.value === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return {
+          keys: Array.from(keys),
+          endTokenIndex: index,
+        };
+      }
+      continue;
+    }
+
+    if (depth !== 1) {
+      continue;
+    }
+
+    if (token.type === "word" && expectFieldName) {
+      keys.add(token.value);
+      expectFieldName = false;
+      continue;
+    }
+
+    if (
+      token.type === "symbol" &&
+      (token.value === ";" || token.value === ",")
+    ) {
+      expectFieldName = true;
+    }
+  }
+
+  return {
+    keys: Array.from(keys),
+    endTokenIndex: tokens.length - 1,
+  };
+}
+
+function isTypePosition(document: TextDocument, position: Position): boolean {
+  const fullPrefix = document.getText({
+    start: { line: 0, character: 0 },
+    end: position,
+  });
+  const linePrefix = document.getText({
+    start: { line: position.line, character: 0 },
+    end: position,
+  });
+
+  if (/\breturns?\s+[A-Za-z0-9_$]*$/.test(fullPrefix)) {
+    return true;
+  }
+
+  if (/\b(?:param|query|body)\s+[A-Za-z0-9_$]*$/.test(fullPrefix)) {
+    return true;
+  }
+
+  if (/\bthrows\s+\d+\s+[A-Za-z0-9_$]*$/.test(fullPrefix)) {
+    return true;
+  }
+
+  if (/[|&]\s*[A-Za-z0-9_$]*$/.test(fullPrefix)) {
+    return true;
+  }
+
+  if (/:\s*[A-Za-z0-9_$]*$/.test(linePrefix)) {
+    return true;
+  }
+
+  const fieldMatch = /^\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\??\s+[A-Za-z0-9_$]*$/
+    .exec(linePrefix);
+  if (!fieldMatch) {
+    return false;
+  }
+
+  const key = fieldMatch[1];
+  if (!key) {
+    return false;
+  }
+
+  return !nonTypeDeclarationKeywords.has(key);
+}
+
+function isRouteFieldCompletion(item: CompletionItem): boolean {
+  return routeFieldLabels.has(getCompletionLabel(item));
+}
+
+function isRouteFieldPosition(document: TextDocument, position: Position): boolean {
+  const linePrefix = document.getText({
+    start: { line: position.line, character: 0 },
+    end: position,
+  });
+  const trimmedLinePrefix = linePrefix.trim();
+  if (
+    trimmedLinePrefix.length > 0 &&
+    !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(trimmedLinePrefix)
+  ) {
+    return false;
+  }
+
+  const fullPrefix = document.getText({
+    start: { line: 0, character: 0 },
+    end: position,
+  });
+  const context = getRouteContextAtPosition(fullPrefix);
+  return context === "route";
+}
+
+type BlockContext = "route" | "other";
+
+type ContextToken = {
+  type: "word" | "symbol";
+  value: string;
+};
+
+function getRouteContextAtPosition(prefix: string): BlockContext | null {
+  const stack: BlockContext[] = [];
+  let pendingRoute = false;
+
+  for (const token of tokenizeContext(prefix)) {
+    if (token.type === "word") {
+      if (token.value === "route") {
+        pendingRoute = true;
+      }
+      continue;
+    }
+
+    if (token.value === "{") {
+      if (pendingRoute) {
+        stack.push("route");
+        pendingRoute = false;
+      } else {
+        stack.push("other");
+      }
+      continue;
+    }
+
+    if (token.value === "}") {
+      stack.pop();
+      pendingRoute = false;
+      continue;
+    }
+
+    if (token.value === ";") {
+      pendingRoute = false;
+    }
+  }
+
+  return stack.length > 0 ? stack[stack.length - 1] : null;
+}
+
+function tokenizeContext(
+  input: string,
+): ContextToken[] {
+  const tokens: ContextToken[] = [];
+  let index = 0;
+
+  while (index < input.length) {
+    const char = input[index]!;
+    const next = input[index + 1];
+
+    if (char === "/" && next === "/") {
+      index += 2;
+      while (index < input.length && input[index] !== "\n") {
+        index += 1;
+      }
+      continue;
+    }
+
+    if (char === "/" && next === "*") {
+      index += 2;
+      while (index + 1 < input.length) {
+        if (input[index] === "*" && input[index + 1] === "/") {
+          index += 2;
+          break;
+        }
+        index += 1;
+      }
+      continue;
+    }
+
+    if (char === "\"" || char === "'") {
+      const quote = char;
+      index += 1;
+      while (index < input.length) {
+        const current = input[index]!;
+        if (current === "\\") {
+          index += 2;
+          continue;
+        }
+        index += 1;
+        if (current === quote) {
+          break;
+        }
+      }
+      continue;
+    }
+
+    if ((char >= "a" && char <= "z") || (char >= "A" && char <= "Z") || char === "_" || char === "$") {
+      const start = index;
+      index += 1;
+      while (index < input.length) {
+        const current = input[index]!;
+        const isIdentifierPart =
+          (current >= "a" && current <= "z") ||
+          (current >= "A" && current <= "Z") ||
+          (current >= "0" && current <= "9") ||
+          current === "_" ||
+          current === "$";
+        if (!isIdentifierPart) {
+          break;
+        }
+        index += 1;
+      }
+      tokens.push({ type: "word", value: input.slice(start, index) });
+      continue;
+    }
+
+    if (
+      char === "{" ||
+      char === "}" ||
+      char === ";" ||
+      char === "(" ||
+      char === ")" ||
+      char === "," ||
+      char === ":" ||
+      char === "?" ||
+      char === "|" ||
+      char === "&" ||
+      char === "[" ||
+      char === "]"
+    ) {
+      tokens.push({ type: "symbol", value: char });
+    }
+
+    index += 1;
+  }
+
+  return tokens;
 }
 
 function formatProtoDocument(text: string): string {
