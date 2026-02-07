@@ -15,6 +15,12 @@ export const loginTokenSchema = z.object({
     token: z.string(),
     password: z.string()
 });
+export type loginError = {
+    reason: string;
+};
+export const loginErrorSchema = z.object({
+    reason: z.string()
+});
 
 
 export function HelloWorld(): MethodDecorator {

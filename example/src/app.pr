@@ -3,6 +3,10 @@ interface loginToken {
   password string;
 }
 
+interface loginError {
+  reason string;
+}
+
 route helloWorld@get {
   path /hello/:name;
   param {
@@ -22,5 +26,6 @@ route login@post {
       password string { minLength 8 };
     }
   }
+  throws 403 loginError;
   returns omit(loginToken, password) | null;
 }

@@ -10,6 +10,9 @@ export type loginToken = {
     token: string;
     password: string;
 };
+export type loginError = {
+    reason: string;
+};
 
 
 export type AppControllerHelloWorldParams = {
@@ -29,7 +32,7 @@ async function AppControllerHelloWorld(params: AppControllerHelloWorldParams): P
     const url = buildUrl(params.baseUrl, path, params.query);
     const fetcher = params.fetch ?? fetch;
     const init = {
-        ...params.init ?? {},
+        ...(params.init ?? {}),
         method: "get"
     };
     const response = await fetcher(url, init);
@@ -52,14 +55,14 @@ async function AppControllerLogin(params: AppControllerLoginParams): Promise<App
     const url = buildUrl(params.baseUrl, path, undefined);
     const fetcher = params.fetch ?? fetch;
     const init = {
-        ...params.init ?? {},
+        ...(params.init ?? {}),
         method: "post"
     };
     if (params.body !== undefined) {
         init.body = JSON.stringify(params.body);
         init.headers = {
-            content-type: "application/json",
-            ...init.headers ?? {}
+            "Content-Type": "application/json",
+            ...(init.headers ?? {})
         };
     }
     const response = await fetcher(url, init);

@@ -788,10 +788,12 @@ function createClientMethodFunction(
     ts.factory.createObjectLiteralExpression(
       [
         ts.factory.createSpreadAssignment(
-          ts.factory.createBinaryExpression(
-            createPropertyAccessExpression(baseParamsId, "init"),
-            ts.SyntaxKind.QuestionQuestionToken,
-            ts.factory.createObjectLiteralExpression(),
+          ts.factory.createParenthesizedExpression(
+            ts.factory.createBinaryExpression(
+              createPropertyAccessExpression(baseParamsId, "init"),
+              ts.SyntaxKind.QuestionQuestionToken,
+              ts.factory.createObjectLiteralExpression(),
+            ),
           ),
         ),
         ts.factory.createPropertyAssignment(
@@ -857,17 +859,19 @@ function createClientMethodFunction(
                 ts.factory.createObjectLiteralExpression(
                   [
                     ts.factory.createPropertyAssignment(
-                      "content-type",
+                      createPropertyName("Content-Type"),
                       createStringLiteral("application/json"),
                     ),
                     ts.factory.createSpreadAssignment(
-                      ts.factory.createBinaryExpression(
-                        createPropertyAccessExpression(
-                          createIdentifier("init"),
-                          "headers",
+                      ts.factory.createParenthesizedExpression(
+                        ts.factory.createBinaryExpression(
+                          createPropertyAccessExpression(
+                            createIdentifier("init"),
+                            "headers",
+                          ),
+                          ts.SyntaxKind.QuestionQuestionToken,
+                          ts.factory.createObjectLiteralExpression(),
                         ),
-                        ts.SyntaxKind.QuestionQuestionToken,
-                        ts.factory.createObjectLiteralExpression(),
                       ),
                     ),
                   ],
