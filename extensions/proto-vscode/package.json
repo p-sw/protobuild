@@ -35,7 +35,7 @@
     ]
   },
   "scripts": {
-    "build": "npm run build:client && npm run build:server && npm run bundle:parser",
+    "build": "npm run build:client && npm run build:server && npm run bundle:parser && vsce package --allow-missing-repository",
     "build:client": "tsc -p ./tsconfig.json",
     "build:server": "tsc -p ./server/tsconfig.json",
     "bundle:parser": "node ./scripts/bundle-parser.mjs",
