@@ -46,6 +46,18 @@ const methodDecoratorMap: Record<ProtoMethod, string> = {
   head: "head",
   options: "options",
 };
+const successStatusCodes = [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  226,
+];
 
 function toPascalCase(input: string): string {
   const parts = input
@@ -732,14 +744,59 @@ function createClientParamsTypeAlias(
   return createExportedTypeAlias(name, createTypeLiteral(properties));
 }
 
+function getUniqueThrows(route: IProtoRoute): Array<{ status: number; type: ProtoValue }> {
+  const entries = route.throws ?? [];
+  const seen = new Set<number>();
+  const unique: Array<{ status: number; type: ProtoValue }> = [];
+
+  for (const entry of entries) {
+    if (seen.has(entry.status)) {
+      continue;
+    }
+    seen.add(entry.status);
+    unique.push(entry);
+  }
+
+  return unique;
+}
+
+function createSuccessStatusType(route: IProtoRoute): TypeNode {
+  const throwStatuses = new Set(getUniqueThrows(route).map((entry) => entry.status));
+  const statuses = successStatusCodes.filter((status) => !throwStatuses.has(status));
+  return createUnionType(statuses.map((status) => createLiteralType(status)));
+}
+
+function createResponseCaseType(
+  statusCodeType: TypeNode,
+  bodyType: TypeNode,
+): TypeNode {
+  return createTypeLiteral([
+    createPropertySignature("statusCode", statusCodeType, false),
+    createPropertySignature("body", bodyType, false),
+  ]);
+}
+
 function createClientReturnTypeAlias(
   name: string,
   route: IProtoRoute,
 ): ts.TypeAliasDeclaration {
-  const returnType = route.returns
+  const successBodyType = route.returns
     ? renderProtoValue(route.returns)
     : createTypeFromName("unknown");
-  return createExportedTypeAlias(name, returnType);
+  const cases: TypeNode[] = [
+    createResponseCaseType(createSuccessStatusType(route), successBodyType),
+  ];
+
+  for (const entry of getUniqueThrows(route)) {
+    cases.push(
+      createResponseCaseType(
+        createLiteralType(entry.status),
+        renderProtoValue(entry.type),
+      ),
+    );
+  }
+
+  return createExportedTypeAlias(name, createUnionType(cases));
 }
 
 function createClientMethodFunction(
@@ -762,6 +819,7 @@ function createClientMethodFunction(
   const bodyExpr = route.body
     ? createPropertyAccessExpression(baseParamsId, "body")
     : undefined;
+  const throwEntries = getUniqueThrows(route);
 
   const pathDeclaration = createConstDeclaration(
     "path",
@@ -907,19 +965,122 @@ function createClientMethodFunction(
         ts.NodeFlags.Const,
       ),
     ),
-    createReturnStatement(
-      ts.factory.createAsExpression(
-        ts.factory.createAwaitExpression(
-          createCallExpression(
-            createPropertyAccessExpression(
-              createIdentifier("response"),
-              "json",
+    ts.factory.createVariableStatement(
+      undefined,
+      ts.factory.createVariableDeclarationList(
+        [
+          ts.factory.createVariableDeclaration(
+            "responseBody",
+            undefined,
+            undefined,
+            ts.factory.createAwaitExpression(
+              ts.factory.createParenthesizedExpression(
+                ts.factory.createAsExpression(
+                  createCallExpression(
+                    createPropertyAccessExpression(
+                      createIdentifier("response"),
+                      "json",
+                    ),
+                    [],
+                  ),
+                  createTypeFromName("unknown"),
+                ),
+              ),
             ),
-            [],
           ),
-        ),
-        createTypeReference(returnTypeName),
+        ],
+        ts.NodeFlags.Const,
       ),
+    ),
+  );
+
+  for (const entry of throwEntries) {
+    statements.push(
+      ts.factory.createIfStatement(
+        ts.factory.createBinaryExpression(
+          createPropertyAccessExpression(createIdentifier("response"), "status"),
+          ts.SyntaxKind.EqualsEqualsEqualsToken,
+          ts.factory.createNumericLiteral(entry.status),
+        ),
+        ts.factory.createBlock(
+          [
+            createReturnStatement(
+              ts.factory.createObjectLiteralExpression(
+                [
+                  ts.factory.createPropertyAssignment(
+                    createPropertyName("statusCode"),
+                    ts.factory.createNumericLiteral(entry.status),
+                  ),
+                  ts.factory.createPropertyAssignment(
+                    createPropertyName("body"),
+                    ts.factory.createAsExpression(
+                      createIdentifier("responseBody"),
+                      renderProtoValue(entry.type),
+                    ),
+                  ),
+                ],
+                true,
+              ),
+            ),
+          ],
+          true,
+        ),
+        undefined,
+      ),
+    );
+  }
+
+  statements.push(
+    ts.factory.createIfStatement(
+      createPropertyAccessExpression(createIdentifier("response"), "ok"),
+      ts.factory.createBlock(
+        [
+          createReturnStatement(
+            ts.factory.createObjectLiteralExpression(
+              [
+                ts.factory.createPropertyAssignment(
+                  createPropertyName("statusCode"),
+                  ts.factory.createAsExpression(
+                    createPropertyAccessExpression(
+                      createIdentifier("response"),
+                      "status",
+                    ),
+                    createSuccessStatusType(route),
+                  ),
+                ),
+                ts.factory.createPropertyAssignment(
+                  createPropertyName("body"),
+                  ts.factory.createAsExpression(
+                    createIdentifier("responseBody"),
+                    route.returns
+                      ? renderProtoValue(route.returns)
+                      : createTypeFromName("unknown"),
+                  ),
+                ),
+              ],
+              true,
+            ),
+          ),
+        ],
+        true,
+      ),
+      undefined,
+    ),
+    ts.factory.createThrowStatement(
+      ts.factory.createNewExpression(createIdentifier("Error"), undefined, [
+        ts.factory.createTemplateExpression(
+          ts.factory.createTemplateHead("Unexpected response status code: "),
+          [
+            ts.factory.createTemplateSpan(
+              createPropertyAccessExpression(
+                createIdentifier("response"),
+                "status",
+              ),
+              ts.factory.createTemplateTail(""),
+            ),
+          ],
+        ),
+      ]),
     ),
   );
 

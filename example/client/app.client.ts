@@ -26,7 +26,10 @@ export type AppControllerHelloWorldParams = {
     fetch?: typeof fetch;
     init?: RequestInit;
 };
-export type AppControllerHelloWorldReturn = string;
+export type AppControllerHelloWorldReturn = {
+    statusCode: 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 226;
+    body: string;
+};
 async function AppControllerHelloWorld(params: AppControllerHelloWorldParams): Promise<AppControllerHelloWorldReturn> {
     const path = buildPath("/hello/:name", params.param);
     const url = buildUrl(params.baseUrl, path, params.query);
@@ -36,7 +39,14 @@ async function AppControllerHelloWorld(params: AppControllerHelloWorldParams): P
         method: "get"
     };
     const response = await fetcher(url, init);
-    return await response.json() as AppControllerHelloWorldReturn;
+    const responseBody = await response.json() as unknown;
+    if (response.ok) {
+        return {
+            statusCode: response.status as 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 226,
+            body: responseBody as string
+        };
+    }
+    throw new Error(`Unexpected response status code: ${response.status}`);
 }
 export type AppControllerLoginParams = {
     body: {
@@ -49,7 +59,13 @@ export type AppControllerLoginParams = {
     fetch?: typeof fetch;
     init?: RequestInit;
 };
-export type AppControllerLoginReturn = Omit<loginToken, "password"> | null;
+export type AppControllerLoginReturn = {
+    statusCode: 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 226;
+    body: Omit<loginToken, "password"> | null;
+} | {
+    statusCode: 403;
+    body: loginError;
+};
 async function AppControllerLogin(params: AppControllerLoginParams): Promise<AppControllerLoginReturn> {
     const path = buildPath("/login", undefined);
     const url = buildUrl(params.baseUrl, path, undefined);
@@ -66,7 +82,20 @@ async function AppControllerLogin(params: AppControllerLoginParams): Promise<App
         };
     }
     const response = await fetcher(url, init);
-    return await response.json() as AppControllerLoginReturn;
+    const responseBody = await response.json() as unknown;
+    if (response.status === 403) {
+        return {
+            statusCode: 403,
+            body: responseBody as loginError
+        };
+    }
+    if (response.ok) {
+        return {
+            statusCode: response.status as 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 226,
+            body: responseBody as Omit<loginToken, "password"> | null
+        };
+    }
+    throw new Error(`Unexpected response status code: ${response.status}`);
 }
 
 
