@@ -86,6 +86,16 @@ export function createUnionType(types: ts.TypeNode[]): ts.TypeNode {
   return ts.factory.createUnionTypeNode(types);
 }
 
+export function createIntersectionType(types: ts.TypeNode[]): ts.TypeNode {
+  if (types.length === 0) {
+    return createTypeFromName("never");
+  }
+  if (types.length === 1) {
+    return types[0] ?? createTypeFromName("never");
+  }
+  return ts.factory.createIntersectionTypeNode(types);
+}
+
 export function createRecordType(valueType: ts.TypeNode): ts.TypeNode {
   return createTypeReference("Record", [createTypeFromName("string"), valueType]);
 }

@@ -8,7 +8,7 @@
       "type": "array",
       "items": { "type": "string" },
       "minItems": 1,
-      "description": "Glob patterns pointing to proto JSON files."
+      "description": "Glob patterns pointing to proto source files."
     },
     "clientOutput": {
       "type": "string",

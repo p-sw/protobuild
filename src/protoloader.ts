@@ -1,107 +1,31 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { IConfig } from "./config.js";
-import { ajv, getValidator } from "./schema-validator.js";
+import { parseProtoSource, ProtoParseError } from "./proto/parser.js";
+import type { IProto } from "./proto/parser.js";
 
-const schemaPath = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../schema.json"
-);
-
-export type ProtoScalarType =
-  | "string"
-  | "number"
-  | "boolean"
-  | "null"
-  | "undefined";
-
-export type ProtoValue =
-  | ProtoScalarType
-  | ProtoObject
-  | ProtoArray
-  | ProtoArrayOf
-  | ProtoRef
-  | ProtoOr
-  | ProtoOmit
-  | ProtoPick
-  | ProtoExclude
-  | ProtoRecord
-  | ProtoLiteral;
-
-export interface ProtoObject {
-  $optional?: string[];
-  [key: string]: ProtoValue | string[] | undefined;
-}
-
-export type ProtoArray = ProtoValue[];
-
-export interface ProtoArrayOf {
-  $type: "array";
-  arrayOf: ProtoValue;
-}
-
-export interface ProtoRef {
-  $type: "ref";
-  ref: string;
-}
-
-export interface ProtoOr {
-  $type: "or";
-  or: ProtoValue[];
-}
-
-export interface ProtoOmit {
-  $type: "omit";
-  of: ProtoValue;
-  keys: string[];
-}
-
-export interface ProtoPick {
-  $type: "pick";
-  of: ProtoValue;
-  keys: string[];
-}
-
-export interface ProtoExclude {
-  $type: "exclude";
-  from: ProtoValue;
-  of: ProtoValue;
-}
-
-export interface ProtoRecord {
-  $type: "record";
-  value: ProtoValue;
-}
-
-export interface ProtoLiteral {
-  $type: "literal";
-  scalar: "string" | "number" | "boolean";
-  value: string | number | boolean;
-}
-
-export type ProtoMethod =
-  | "get"
-  | "post"
-  | "put"
-  | "delete"
-  | "patch"
-  | "head"
-  | "options";
-
-export interface IProtoRoute {
-  path: string;
-  method: ProtoMethod;
-  param?: ProtoObject;
-  query?: ProtoObject;
-  body?: ProtoObject;
-  returns?: ProtoValue;
-}
-
-export interface IProto {
-  routes: Record<string, IProtoRoute>;
-  types?: Record<string, ProtoValue>;
-}
+export type {
+  IProto,
+  IProtoRoute,
+  ProtoConstraintValue,
+  ProtoFieldConstraints,
+  ProtoZodConstraints,
+  ProtoAnd,
+  ProtoArray,
+  ProtoArrayOf,
+  ProtoExclude,
+  ProtoLiteral,
+  ProtoMethod,
+  ProtoObject,
+  ProtoOmit,
+  ProtoOr,
+  ProtoPick,
+  ProtoRecord,
+  ProtoRef,
+  ProtoScalarType,
+  ProtoThrow,
+  ProtoValue,
+} from "./proto/parser.js";
 
 export async function listProto(
   config: IConfig,
@@ -124,24 +48,22 @@ export function readProto(protoPath: string): IProto {
     ? protoPath
     : path.resolve(process.cwd(), protoPath);
 
-  const raw = readFileSync(absolutePath, "utf8");
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(raw);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`[protobuild] Invalid JSON in ${absolutePath}: ${message}`);
-  }
-
-  const validate = getValidator(schemaPath);
-
-  if (!validate(parsed)) {
-    const message = ajv.errorsText(validate.errors, { dataVar: "proto" });
+  if (!absolutePath.endsWith(".pr")) {
     throw new Error(
-      `[protobuild] Invalid proto schema in ${absolutePath}: ${message}`
+      `[protobuild] Unsupported proto file extension in ${absolutePath}. Only .pr files are supported.`,
     );
   }
 
-  return parsed as IProto;
+  const raw = readFileSync(absolutePath, "utf8");
+  try {
+    return parseProtoSource(raw, absolutePath);
+  } catch (error) {
+    if (error instanceof ProtoParseError) {
+      throw error;
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `[protobuild] Failed to parse proto file ${absolutePath}: ${message}`,
+    );
+  }
 }
