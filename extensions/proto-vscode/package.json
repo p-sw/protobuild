@@ -2,7 +2,7 @@
   "name": "proto-vscode",
   "displayName": "Proto Language Support",
   "description": "Language support and LSP features for .pr Proto files.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "petdoc",
   "engines": {
     "vscode": "^1.88.0"
