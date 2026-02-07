@@ -8,7 +8,7 @@ export function buildPath(pathTemplate: string, params?: Record<string, string |
     if (!params) {
         return pathTemplate;
     }
-    return pathTemplate.replace(/:([A-Za-z0-9_]+)/g, (_match, key) => {
+    return pathTemplate.replace(/:([A-Za-z0-9_]+)/g, (_match: string, key: string) => {
         const value = params[key];
         return encodeURIComponent(String(value));
     });
@@ -22,7 +22,7 @@ export function buildQuery(query?: Record<string, unknown>): string {
         if (value === undefined || value === null) {
             return;
         }
-        searchParams.set(key, String(value));
+        searchParams.set(key, typeof value === "object" ? JSON.stringify(value) ?? "" : String(value as never));
     });
     const queryString = searchParams.toString();
     return queryString ? "?" + queryString : "";

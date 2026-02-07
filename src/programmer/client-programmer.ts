@@ -46,18 +46,7 @@ const methodDecoratorMap: Record<ProtoMethod, string> = {
   head: "head",
   options: "options",
 };
-const successStatusCodes = [
-  200,
-  201,
-  202,
-  203,
-  204,
-  205,
-  206,
-  207,
-  208,
-  226,
-];
+const successStatusCodes = [200, 201, 202, 203, 204, 205, 206, 207, 208, 226];
 
 function toPascalCase(input: string): string {
   const parts = input
@@ -346,7 +335,9 @@ function createHelperFunctions(): Statement[] {
   const exportModifier = ts.factory.createModifier(ts.SyntaxKind.ExportKeyword);
   const successStatusCodeTypeAlias = createExportedTypeAlias(
     "SuccessStatusCode",
-    createUnionType(successStatusCodes.map((status) => createLiteralType(status))),
+    createUnionType(
+      successStatusCodes.map((status) => createLiteralType(status)),
+    ),
   );
   const pathTemplateParam = ts.factory.createParameterDeclaration(
     undefined,
@@ -397,7 +388,7 @@ function createHelperFunctions(): Statement[] {
                 undefined,
                 "_match",
                 undefined,
-                undefined,
+                createTypeFromName("string"),
                 undefined,
               ),
               ts.factory.createParameterDeclaration(
@@ -405,7 +396,7 @@ function createHelperFunctions(): Statement[] {
                 undefined,
                 "key",
                 undefined,
-                undefined,
+                createTypeFromName("string"),
                 undefined,
               ),
             ],
@@ -568,9 +559,32 @@ function createHelperFunctions(): Statement[] {
                     createPropertyAccessExpression(searchParamsId, "set"),
                     [
                       createIdentifier("key"),
-                      createCallExpression(createIdentifier("String"), [
-                        createIdentifier("value"),
-                      ]),
+                      ts.factory.createConditionalExpression(
+                        ts.factory.createBinaryExpression(
+                          ts.factory.createTypeOfExpression(
+                            createIdentifier("value"),
+                          ),
+                          ts.SyntaxKind.EqualsEqualsEqualsToken,
+                          createStringLiteral("object"),
+                        ),
+                        ts.factory.createToken(ts.SyntaxKind.QuestionToken),
+                        ts.factory.createBinaryExpression(
+                          createCallExpression(
+                            createIdentifier("JSON.stringify"),
+                            [createIdentifier("value")],
+                          ),
+                          ts.SyntaxKind.QuestionQuestionToken,
+                          createStringLiteral(""),
+                        ),
+                        ts.factory.createToken(ts.SyntaxKind.ColonToken),
+
+                        createCallExpression(createIdentifier("String"), [
+                          ts.factory.createAsExpression(
+                            createIdentifier("value"),
+                            createTypeFromName("never"),
+                          ),
+                        ]),
+                      ),
                     ],
                   ),
                 ),
@@ -753,7 +767,9 @@ function createClientParamsTypeAlias(
   return createExportedTypeAlias(name, createTypeLiteral(properties));
 }
 
-function getUniqueThrows(route: IProtoRoute): Array<{ status: number; type: ProtoValue }> {
+function getUniqueThrows(
+  route: IProtoRoute,
+): Array<{ status: number; type: ProtoValue }> {
   const entries = route.throws ?? [];
   const seen = new Set<number>();
   const unique: Array<{ status: number; type: ProtoValue }> = [];
@@ -776,7 +792,9 @@ function createSuccessStatusType(route: IProtoRoute): TypeNode {
   }
   return createTypeReference("Exclude", [
     createTypeReference("SuccessStatusCode"),
-    createUnionType(throwEntries.map((entry) => createLiteralType(entry.status))),
+    createUnionType(
+      throwEntries.map((entry) => createLiteralType(entry.status)),
+    ),
   ]);
 }
 
@@ -1012,7 +1030,10 @@ function createClientMethodFunction(
     statements.push(
       ts.factory.createIfStatement(
         ts.factory.createBinaryExpression(
-          createPropertyAccessExpression(createIdentifier("response"), "status"),
+          createPropertyAccessExpression(
+            createIdentifier("response"),
+            "status",
+          ),
           ts.SyntaxKind.EqualsEqualsEqualsToken,
           ts.factory.createNumericLiteral(entry.status),
         ),
