@@ -344,6 +344,10 @@ function renderProtoValue(value: ProtoValue): TypeNode {
 
 function createHelperFunctions(): Statement[] {
   const exportModifier = ts.factory.createModifier(ts.SyntaxKind.ExportKeyword);
+  const successStatusCodeTypeAlias = createExportedTypeAlias(
+    "SuccessStatusCode",
+    createUnionType(successStatusCodes.map((status) => createLiteralType(status))),
+  );
   const pathTemplateParam = ts.factory.createParameterDeclaration(
     undefined,
     undefined,
@@ -710,7 +714,12 @@ function createHelperFunctions(): Statement[] {
     ts.factory.createBlock(buildUrlStatements, true),
   );
 
-  return [buildPathFunction, buildQueryFunction, buildUrlFunction];
+  return [
+    successStatusCodeTypeAlias,
+    buildPathFunction,
+    buildQueryFunction,
+    buildUrlFunction,
+  ];
 }
 
 function createClientParamsTypeAlias(
@@ -761,9 +770,14 @@ function getUniqueThrows(route: IProtoRoute): Array<{ status: number; type: Prot
 }
 
 function createSuccessStatusType(route: IProtoRoute): TypeNode {
-  const throwStatuses = new Set(getUniqueThrows(route).map((entry) => entry.status));
-  const statuses = successStatusCodes.filter((status) => !throwStatuses.has(status));
-  return createUnionType(statuses.map((status) => createLiteralType(status)));
+  const throwEntries = getUniqueThrows(route);
+  if (throwEntries.length === 0) {
+    return createTypeReference("SuccessStatusCode");
+  }
+  return createTypeReference("Exclude", [
+    createTypeReference("SuccessStatusCode"),
+    createUnionType(throwEntries.map((entry) => createLiteralType(entry.status))),
+  ]);
 }
 
 function createResponseCaseType(
@@ -1144,7 +1158,7 @@ export function generateProtoClient(
     sections.push(
       printStatements([
         createImportDeclaration(
-          ["buildPath", "buildUrl"],
+          ["buildPath", "buildUrl", "SuccessStatusCode"],
           getClientHelpersImportPath(),
         ),
       ]),
