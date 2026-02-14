@@ -151,7 +151,9 @@ vscode에서 `.protobuild.json` 스키마를 연결하려면:
   - `name string { minLength 10, maxLength: 100 }`
   - `age number { min 0, max 120 }`
 
-## Zod 출력
+## Zod
+
+### Zod 출력
 
 `nest-programmer`는 타입과 함께 Zod 스키마도 생성합니다.
 
@@ -160,3 +162,67 @@ vscode에서 `.protobuild.json` 스키마를 연결하려면:
 - 제약 블록(`{ ... }`)은 Zod 체이닝으로 변환됩니다.
   - `minLength` -> `.min(...)`
   - `maxLength` -> `.max(...)`
+
+### Zod 제약 업데이트
+
+#### 1) primitive 오버라이드
+
+필드 타입과 별개로 Zod 스키마의 primitive를 강제로 지정할 수 있습니다.
+
+```pr
+amount number { primitive: "bigint" };
+```
+
+생성되는 스키마 예시:
+
+```ts
+amount: z.bigint();
+```
+
+사용 가능한 값:
+
+- `"string"`
+- `"number"`
+- `"bigint"`
+- `"boolean"`
+- `"symbol"`
+- `"undefined"`
+- `"null"`
+
+#### 2) 리터럴 전용 유니온 최적화
+
+유니온이 리터럴만으로 구성된 경우 `z.union([...])` 대신 `z.literal([...])`를 사용합니다.
+
+```pr
+status "a" | "b" | "c";
+```
+
+생성되는 스키마 예시:
+
+```ts
+status: z.literal(["a", "b", "c"]);
+```
+
+#### 3) string 제약
+
+다음 제약 키를 그대로 사용할 수 있습니다.
+
+- `min`, `max`, `length`, `regex`, `startsWith`, `endsWith`, `includes`, `uppercase`, `lowercase`
+- `email`, `uuid`, `url`, `httpUrl`, `hostname`, `emoji`, `base64`, `base64url`, `hex`, `jwt`, `nanoid`, `cuid`, `cuid2`, `ulid`, `ipv4`, `ipv6`, `mac`, `cidrv4`, `cidrv6`
+- `hash` (`"sha256" | "sha1" | "sha384" | "sha512" | "md5"`)
+- `iso.date`, `iso.time`, `iso.datetime`, `iso.duration`
+
+예시:
+
+```pr
+email string { email };
+checksum string { hash: "sha256" };
+birthDate string { "iso.date": true };
+```
+
+#### 4) number 제약
+
+다음 제약 키를 사용할 수 있습니다.
+
+- `gt`, `min`, `lt`, `max`, `positive`, `nonnegative`, `negative`, `nonpositive`, `multipleOf`
+- `gte`는 `min` 별칭, `lte`는 `max` 별칭으로 동작합니다.
