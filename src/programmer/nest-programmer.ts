@@ -331,16 +331,76 @@ function renderProtoValue(value: ProtoValue): TypeNode {
 const zodConstraintMethodAlias: Record<string, string> = {
   minLength: "min",
   maxLength: "max",
+  gte: "min",
+  lte: "max",
 };
+
+const zodPrimitiveConstraints = new Set([
+  "string",
+  "number",
+  "bigint",
+  "boolean",
+  "symbol",
+  "undefined",
+  "null",
+]);
+
+const zodStringStaticConstraintMethods = new Set([
+  "email",
+  "uuid",
+  "url",
+  "httpUrl",
+  "hostname",
+  "emoji",
+  "base64",
+  "base64url",
+  "hex",
+  "jwt",
+  "nanoid",
+  "cuid",
+  "cuid2",
+  "ulid",
+  "ipv4",
+  "ipv6",
+  "mac",
+  "cidrv4",
+  "cidrv6",
+  "hash",
+  "iso.date",
+  "iso.time",
+  "iso.datetime",
+  "iso.duration",
+]);
+
+type ZodPrimitiveConstraint =
+  | "string"
+  | "number"
+  | "bigint"
+  | "boolean"
+  | "symbol"
+  | "undefined"
+  | "null";
+
+function createZodPathExpression(
+  base: ts.Expression,
+  path: string,
+): ts.Expression {
+  const steps = path.split(".").filter(Boolean);
+  if (steps.length === 0) {
+    return base;
+  }
+  let output: ts.Expression = base;
+  for (const step of steps) {
+    output = createPropertyAccessExpression(output, step);
+  }
+  return output;
+}
 
 function createZodStaticCall(
   method: string,
   args: ts.Expression[] = [],
 ): ts.Expression {
-  return createCallExpression(
-    createPropertyAccessExpression(createIdentifier("z"), method),
-    args,
-  );
+  return createCallExpression(createZodPathExpression(createIdentifier("z"), method), args);
 }
 
 function createZodMethodCall(
@@ -348,7 +408,7 @@ function createZodMethodCall(
   method: string,
   args: ts.Expression[] = [],
 ): ts.Expression {
-  return createCallExpression(createPropertyAccessExpression(schema, method), args);
+  return createCallExpression(createZodPathExpression(schema, method), args);
 }
 
 function createConstraintValueLiteral(
@@ -374,6 +434,20 @@ function applyZodConstraints(
   let output = schema;
   for (const [rawName, rawValue] of Object.entries(constraints)) {
     const methodName = zodConstraintMethodAlias[rawName] ?? rawName;
+    if (methodName === "primitive") {
+      continue;
+    }
+    if (zodStringStaticConstraintMethods.has(methodName)) {
+      if (rawValue === false) {
+        continue;
+      }
+      const formatSchema = createZodStaticCall(
+        methodName,
+        rawValue === true ? [] : [createConstraintValueLiteral(rawValue)],
+      );
+      output = createZodMethodCall(output, "pipe", [formatSchema]);
+      continue;
+    }
     if (rawValue === true) {
       output = createZodMethodCall(output, methodName);
       continue;
@@ -385,11 +459,79 @@ function applyZodConstraints(
   return output;
 }
 
+function extractPrimitiveConstraint(
+  constraints?: ProtoFieldConstraints,
+): ZodPrimitiveConstraint | undefined {
+  if (!constraints) {
+    return undefined;
+  }
+  const primitive = constraints.primitive;
+  if (typeof primitive !== "string") {
+    return undefined;
+  }
+  if (!zodPrimitiveConstraints.has(primitive)) {
+    return undefined;
+  }
+  return primitive as ZodPrimitiveConstraint;
+}
+
+function removeConstraint(
+  constraints: ProtoFieldConstraints | undefined,
+  key: string,
+): ProtoFieldConstraints | undefined {
+  if (!constraints || !(key in constraints)) {
+    return constraints;
+  }
+  const nextEntries = Object.entries(constraints).filter(
+    ([entryKey]) => entryKey !== key,
+  );
+  if (nextEntries.length === 0) {
+    return undefined;
+  }
+  return Object.fromEntries(nextEntries) as ProtoFieldConstraints;
+}
+
+function createLiteralUnionSchema(values: ProtoValue[]): ts.Expression | undefined {
+  if (values.length === 0) {
+    return undefined;
+  }
+  const literalValues: ts.Expression[] = [];
+  for (const item of values) {
+    if (!isLiteralValue(item)) {
+      return undefined;
+    }
+    literalValues.push(createConstraintValueLiteral(item.value));
+  }
+  return createZodStaticCall("literal", [
+    ts.factory.createArrayLiteralExpression(literalValues, true),
+  ]);
+}
+
+function createZodUnionSchema(values: ProtoValue[]): ts.Expression {
+  const literalUnionSchema = createLiteralUnionSchema(values);
+  if (literalUnionSchema) {
+    return literalUnionSchema;
+  }
+  return createZodStaticCall("union", [
+    ts.factory.createArrayLiteralExpression(
+      values.map((item) => renderProtoZodValue(item)),
+      true,
+    ),
+  ]);
+}
+
 function renderProtoZodValue(
   value: ProtoValue,
   constraints?: ProtoFieldConstraints,
 ): ts.Expression {
   let schema: ts.Expression;
+  const primitive = extractPrimitiveConstraint(constraints);
+  const effectiveConstraints = removeConstraint(constraints, "primitive");
+
+  if (primitive) {
+    schema = createZodStaticCall(primitive);
+    return applyZodConstraints(schema, effectiveConstraints);
+  }
 
   if (typeof value === "string") {
     switch (value) {
@@ -415,33 +557,28 @@ function renderProtoZodValue(
         schema = createZodStaticCall("any");
         break;
     }
-    return applyZodConstraints(schema, constraints);
+    return applyZodConstraints(schema, effectiveConstraints);
   }
 
   if (isRefValue(value)) {
     schema = createIdentifier(`${value.ref}Schema`);
-    return applyZodConstraints(schema, constraints);
+    return applyZodConstraints(schema, effectiveConstraints);
   }
 
   if (isArrayType(value)) {
     schema = createZodStaticCall("array", [renderProtoZodValue(value.arrayOf)]);
-    return applyZodConstraints(schema, constraints);
+    return applyZodConstraints(schema, effectiveConstraints);
   }
 
   if (isOrValue(value)) {
-    schema = createZodStaticCall("union", [
-      ts.factory.createArrayLiteralExpression(
-        value.or.map((item) => renderProtoZodValue(item)),
-        true,
-      ),
-    ]);
-    return applyZodConstraints(schema, constraints);
+    schema = createZodUnionSchema(value.or);
+    return applyZodConstraints(schema, effectiveConstraints);
   }
 
   if (isAndValue(value)) {
     if (value.and.length === 0) {
       schema = createZodStaticCall("never");
-      return applyZodConstraints(schema, constraints);
+      return applyZodConstraints(schema, effectiveConstraints);
     }
     const [first, ...rest] = value.and;
     let intersectionSchema = renderProtoZodValue(first!);
@@ -451,12 +588,12 @@ function renderProtoZodValue(
         renderProtoZodValue(item),
       ]);
     }
-    return applyZodConstraints(intersectionSchema, constraints);
+    return applyZodConstraints(intersectionSchema, effectiveConstraints);
   }
 
   if (isRecordValue(value)) {
     schema = createZodStaticCall("record", [renderProtoZodValue(value.value)]);
-    return applyZodConstraints(schema, constraints);
+    return applyZodConstraints(schema, effectiveConstraints);
   }
 
   if (isOmitValue(value)) {
@@ -470,7 +607,7 @@ function renderProtoZodValue(
       true,
     );
     schema = createZodMethodCall(renderProtoZodValue(value.of), "omit", [mask]);
-    return applyZodConstraints(schema, constraints);
+    return applyZodConstraints(schema, effectiveConstraints);
   }
 
   if (isPickValue(value)) {
@@ -484,44 +621,39 @@ function renderProtoZodValue(
       true,
     );
     schema = createZodMethodCall(renderProtoZodValue(value.of), "pick", [mask]);
-    return applyZodConstraints(schema, constraints);
+    return applyZodConstraints(schema, effectiveConstraints);
   }
 
   if (isExcludeValue(value)) {
     schema = renderProtoZodValue(value.from);
-    return applyZodConstraints(schema, constraints);
+    return applyZodConstraints(schema, effectiveConstraints);
   }
 
   if (isLiteralValue(value)) {
     schema = createZodStaticCall("literal", [createConstraintValueLiteral(value.value)]);
-    return applyZodConstraints(schema, constraints);
+    return applyZodConstraints(schema, effectiveConstraints);
   }
 
   if (Array.isArray(value)) {
     if (value.length === 0) {
       schema = createZodStaticCall("array", [createZodStaticCall("unknown")]);
-      return applyZodConstraints(schema, constraints);
+      return applyZodConstraints(schema, effectiveConstraints);
     }
 
     if (value.length === 1) {
       const first = value[0];
       if (first === undefined) {
         schema = createZodStaticCall("array", [createZodStaticCall("unknown")]);
-        return applyZodConstraints(schema, constraints);
+        return applyZodConstraints(schema, effectiveConstraints);
       }
       schema = createZodStaticCall("array", [renderProtoZodValue(first)]);
-      return applyZodConstraints(schema, constraints);
+      return applyZodConstraints(schema, effectiveConstraints);
     }
 
     schema = createZodStaticCall("array", [
-      createZodStaticCall("union", [
-        ts.factory.createArrayLiteralExpression(
-          value.map((item) => renderProtoZodValue(item)),
-          true,
-        ),
-      ]),
+      createZodUnionSchema(value),
     ]);
-    return applyZodConstraints(schema, constraints);
+    return applyZodConstraints(schema, effectiveConstraints);
   }
 
   const metadata = getObjectMetadata(value);
@@ -539,7 +671,7 @@ function renderProtoZodValue(
     true,
   );
   schema = createZodStaticCall("object", [shape]);
-  return applyZodConstraints(schema, constraints);
+  return applyZodConstraints(schema, effectiveConstraints);
 }
 
 function emitTypeBlock(
