@@ -26,15 +26,15 @@ export type ProtoConstraintValue = string | number | boolean;
 
 export type ProtoFieldConstraints = Record<string, ProtoConstraintValue>;
 
-export type ProtoZodConstraints = Record<string, ProtoFieldConstraints>;
+export type ProtoFieldMetadata = Record<string, ProtoFieldConstraints>;
 
 export interface ProtoObject {
   $optional?: string[];
-  $zod?: ProtoZodConstraints;
+  $metadata?: ProtoFieldMetadata;
   [key: string]:
     | ProtoValue
     | string[]
-    | ProtoZodConstraints
+    | ProtoFieldMetadata
     | undefined;
 }
 
@@ -398,7 +398,7 @@ class Parser {
     this.expectSymbol("{", "object type start");
     const record: ProtoObject = {};
     const optionalKeys: string[] = [];
-    const zodConstraints: ProtoZodConstraints = {};
+    const fieldMetadata: ProtoFieldMetadata = {};
 
     while (!this.checkSymbol("}")) {
       if (this.matchSymbol(",") || this.matchSymbol(";")) {
@@ -431,7 +431,7 @@ class Parser {
       }
       record[name] = value;
       if (constraints && Object.keys(constraints).length > 0) {
-        zodConstraints[name] = constraints;
+        fieldMetadata[name] = constraints;
       }
 
       if (this.matchSymbol(",") || this.matchSymbol(";")) {
@@ -444,8 +444,8 @@ class Parser {
     if (optionalKeys.length > 0) {
       record.$optional = optionalKeys;
     }
-    if (Object.keys(zodConstraints).length > 0) {
-      record.$zod = zodConstraints;
+    if (Object.keys(fieldMetadata).length > 0) {
+      record.$metadata = fieldMetadata;
     }
 
     return record;
@@ -611,7 +611,7 @@ class Parser {
   private finishObjectType(): ProtoValue {
     const record: ProtoObject = {};
     const optionalKeys: string[] = [];
-    const zodConstraints: ProtoZodConstraints = {};
+    const fieldMetadata: ProtoFieldMetadata = {};
 
     while (!this.checkSymbol("}")) {
       if (this.matchSymbol(",") || this.matchSymbol(";")) {
@@ -643,7 +643,7 @@ class Parser {
       }
       record[name] = value;
       if (constraints && Object.keys(constraints).length > 0) {
-        zodConstraints[name] = constraints;
+        fieldMetadata[name] = constraints;
       }
       if (this.matchSymbol(",") || this.matchSymbol(";")) {
         continue;
@@ -654,8 +654,8 @@ class Parser {
     if (optionalKeys.length > 0) {
       record.$optional = optionalKeys;
     }
-    if (Object.keys(zodConstraints).length > 0) {
-      record.$zod = zodConstraints;
+    if (Object.keys(fieldMetadata).length > 0) {
+      record.$metadata = fieldMetadata;
     }
     return record;
   }

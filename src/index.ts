@@ -1,22 +1,67 @@
 #!/usr/bin/env bun
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Command } from "commander";
 import { loadConfig } from "./config.js";
-import { writeProtoModule } from "./programmer/nest-programmer.js";
 import {
   writeProtoClient,
   writeProtoClientHelpers,
   writeProtoClientIndex,
 } from "./programmer/client-programmer.js";
+import { loadConfiguredPlugins } from "./plugin/loader.js";
+import type { GeneratedFile, ServerPluginContribution } from "./plugin/types.js";
 import { listProto, readProto } from "./protoloader.js";
 
 const program = new Command();
+
+function toGeneratedFileList(
+  output: GeneratedFile[] | GeneratedFile | void,
+): GeneratedFile[] {
+  if (!output) {
+    return [];
+  }
+  return Array.isArray(output) ? output : [output];
+}
+
+function writeGeneratedFile(file: GeneratedFile, cwd: string): string | null {
+  const absolutePath = path.isAbsolute(file.path)
+    ? file.path
+    : path.resolve(cwd, file.path);
+
+  if (file.overwrite === false && existsSync(absolutePath)) {
+    return null;
+  }
+
+  mkdirSync(path.dirname(absolutePath), { recursive: true });
+  writeFileSync(absolutePath, file.content, "utf8");
+  return absolutePath;
+}
+
+async function runServerGenerator(
+  server: ServerPluginContribution,
+  context: Parameters<NonNullable<ServerPluginContribution["generate"]>>[0],
+): Promise<GeneratedFile[]> {
+  if (!server.generate) {
+    return [];
+  }
+  return toGeneratedFileList(await server.generate(context));
+}
+
+async function runServerFinalize(
+  server: ServerPluginContribution,
+  context: Parameters<NonNullable<ServerPluginContribution["finalize"]>>[0],
+): Promise<GeneratedFile[]> {
+  if (!server.finalize) {
+    return [];
+  }
+  return toGeneratedFileList(await server.finalize(context));
+}
 
 async function main() {
   program
     .name("Protobuild")
     .description(
-      "Proto 소스를 NestJS 프로토타입 클래스와 프론트엔드용 클라이언트 코드로 변환해주는 패키지",
+      "Proto 소스를 플러그인 기반 TypeScript 코드와 프론트엔드용 클라이언트 코드로 변환해주는 패키지",
     )
     .version("0.1.0");
 
@@ -30,23 +75,84 @@ async function main() {
     )
     .action(async (options: { config: string }) => {
       const config = loadConfig(options.config);
-      const protoPaths = await listProto(config);
+      const cwd = process.cwd();
+      const protoPaths = await listProto(config, cwd);
+      const loadedPlugins = await loadConfiguredPlugins(config.plugins, cwd);
+      const serverPlugins = loadedPlugins.filter(
+        ({ plugin }) => !!plugin.server?.generate || !!plugin.server?.finalize,
+      );
 
       if (protoPaths.length === 0) {
         console.warn("[protobuild] No proto files matched the config input.");
         return;
       }
 
+      if (serverPlugins.length === 0) {
+        console.warn(
+          "[protobuild] No server plugin configured. Server files will not be generated.",
+        );
+      }
+
       for (const protoPath of protoPaths) {
         const proto = readProto(protoPath);
-        const outputPath = writeProtoModule(proto, protoPath);
-        console.log(`[protobuild] Wrote ${outputPath}`);
+
+        for (const { plugin, config: pluginConfig } of serverPlugins) {
+          const server = plugin.server;
+          if (!server) {
+            continue;
+          }
+          const files = await runServerGenerator(server, {
+            cwd,
+            config,
+            proto,
+            protoPath,
+            options: pluginConfig.options,
+          });
+          for (const file of files) {
+            const writtenPath = writeGeneratedFile(file, cwd);
+            if (!writtenPath) {
+              console.log(
+                `[protobuild] Skipped ${file.path} (plugin=${plugin.name}, overwrite=false)`,
+              );
+              continue;
+            }
+            console.log(
+              `[protobuild] Wrote ${writtenPath} (plugin=${plugin.name})`,
+            );
+          }
+        }
+
         const clientPath = writeProtoClient(
           proto,
           protoPath,
           config.clientOutput,
         );
         console.log(`[protobuild] Wrote ${clientPath}`);
+      }
+
+      for (const { plugin, config: pluginConfig } of serverPlugins) {
+        const server = plugin.server;
+        if (!server) {
+          continue;
+        }
+        const files = await runServerFinalize(server, {
+          cwd,
+          config,
+          protoPaths,
+          options: pluginConfig.options,
+        });
+        for (const file of files) {
+          const writtenPath = writeGeneratedFile(file, cwd);
+          if (!writtenPath) {
+            console.log(
+              `[protobuild] Skipped ${file.path} (plugin=${plugin.name}, overwrite=false)`,
+            );
+            continue;
+          }
+          console.log(
+            `[protobuild] Wrote ${writtenPath} (plugin=${plugin.name})`,
+          );
+        }
       }
 
       const clientHelpersPath = writeProtoClientHelpers(config.clientOutput);

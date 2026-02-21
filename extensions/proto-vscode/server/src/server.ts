@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -21,6 +23,26 @@ interface ParserModule {
 }
 
 type HelperName = "omit" | "pick" | "exclude";
+
+interface LanguageServerMetadataKeyword {
+  label: string;
+  detail?: string;
+  documentation?: string;
+}
+
+interface PluginLanguageServerContribution {
+  metadataKeywords?: LanguageServerMetadataKeyword[];
+}
+
+interface ProtobuildPlugin {
+  name: string;
+  languageServer?: PluginLanguageServerContribution;
+}
+
+interface ConfigPlugin {
+  name: string;
+  options?: Record<string, unknown>;
+}
 
 const connection = createConnection(ProposedFeatures.all);
 const documents = new TextDocuments(TextDocument);
@@ -118,20 +140,36 @@ const hoverDocs: Record<string, string> = {
 
 let parserModulePromise: Promise<ParserModule | null> | undefined;
 let parserWarningShown = false;
+let workspaceRoot: string | null = null;
+let pluginMetadataKeywordCompletions: CompletionItem[] = [];
+let pluginConfigMtimeMs = -1;
+const pluginWarningsShown = new Set<string>();
 
-connection.onInitialize((_params: InitializeParams) => ({
-  capabilities: {
-    textDocumentSync: TextDocumentSyncKind.Incremental,
-    completionProvider: {
-      resolveProvider: false,
-      triggerCharacters: ["@", " ", ":", "{", ",", "|"],
+connection.onInitialize((params: InitializeParams) => {
+  const rootFromUri = params.rootUri
+    ? decodeFileUri(params.rootUri)
+    : null;
+  const rootFromWorkspace = params.workspaceFolders?.[0]?.uri
+    ? decodeFileUri(params.workspaceFolders[0].uri)
+    : null;
+  workspaceRoot = rootFromUri ?? rootFromWorkspace ?? params.rootPath ?? null;
+  void refreshPluginMetadataKeywords(true);
+
+  return {
+    capabilities: {
+      textDocumentSync: TextDocumentSyncKind.Incremental,
+      completionProvider: {
+        resolveProvider: false,
+        triggerCharacters: ["@", " ", ":", "{", ",", "|"],
+      },
+      hoverProvider: true,
+      documentFormattingProvider: true,
     },
-    hoverProvider: true,
-    documentFormattingProvider: true,
-  },
-}));
+  };
+});
 
-connection.onCompletion((params) => {
+connection.onCompletion(async (params) => {
+  await refreshPluginMetadataKeywords();
   const document = documents.get(params.textDocument.uri);
   const interfaceCompletions = document
     ? collectInterfaceCompletions(document.getText())
@@ -154,6 +192,12 @@ connection.onCompletion((params) => {
   const helperKeyCompletions = getTypeHelperKeyCompletions(document, params.position);
   if (helperKeyCompletions.length > 0) {
     return helperKeyCompletions;
+  }
+
+  if (isMetadataConstraintPosition(document, params.position)) {
+    if (pluginMetadataKeywordCompletions.length > 0) {
+      return pluginMetadataKeywordCompletions;
+    }
   }
 
   if (isTypePosition(document, params.position)) {
@@ -346,6 +390,207 @@ function toReadableSourceName(uri: string): string {
     return `${parsed.protocol}//${parsed.host}${decodeURIComponent(parsed.pathname)}`;
   } catch {
     return uri;
+  }
+}
+
+function decodeFileUri(uri: string): string | null {
+  try {
+    const parsed = new URL(uri);
+    if (parsed.protocol !== "file:") {
+      return null;
+    }
+    return decodeURIComponent(parsed.pathname);
+  } catch {
+    return null;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function isProtobuildPlugin(value: unknown): value is ProtobuildPlugin {
+  return isRecord(value) && typeof value.name === "string";
+}
+
+function normalizeConfigPlugin(entry: unknown): ConfigPlugin | null {
+  if (typeof entry === "string") {
+    return entry.length > 0 ? { name: entry } : null;
+  }
+  if (!isRecord(entry) || typeof entry.name !== "string" || entry.name.length === 0) {
+    return null;
+  }
+  if (!("options" in entry)) {
+    return { name: entry.name };
+  }
+  const options = entry.options;
+  if (!isRecord(options)) {
+    return { name: entry.name };
+  }
+  return { name: entry.name, options };
+}
+
+function toMetadataCompletionItem(
+  keyword: LanguageServerMetadataKeyword,
+): CompletionItem {
+  return {
+    label: keyword.label,
+    kind: CompletionItemKind.Property,
+    detail: keyword.detail,
+    documentation: keyword.documentation,
+    sortText: `0_${keyword.label}`,
+  };
+}
+
+function createWorkspaceRequire(cwd: string): NodeRequire {
+  try {
+    return createRequire(path.join(cwd, "package.json"));
+  } catch {
+    return createRequire(__filename);
+  }
+}
+
+function warnPluginOnce(key: string, message: string): void {
+  if (pluginWarningsShown.has(key)) {
+    return;
+  }
+  pluginWarningsShown.add(key);
+  connection.console.warn(message);
+  void connection.window.showWarningMessage(message);
+}
+
+function extractPluginExport(loaded: unknown): unknown {
+  if (!isRecord(loaded)) {
+    return undefined;
+  }
+  if ("default" in loaded && loaded.default !== undefined) {
+    return loaded.default;
+  }
+  if ("plugin" in loaded && loaded.plugin !== undefined) {
+    return loaded.plugin;
+  }
+  if ("createPlugin" in loaded && loaded.createPlugin !== undefined) {
+    return loaded.createPlugin;
+  }
+  return undefined;
+}
+
+async function toPlugin(
+  value: unknown,
+  options?: Record<string, unknown>,
+): Promise<ProtobuildPlugin | null> {
+  if (typeof value === "function") {
+    const created = await (
+      value as (options?: Record<string, unknown>) => unknown | Promise<unknown>
+    )(options);
+    if (!isProtobuildPlugin(created)) {
+      return null;
+    }
+    return created;
+  }
+  if (!isProtobuildPlugin(value)) {
+    return null;
+  }
+  return value;
+}
+
+async function loadPluginMetadataKeywords(
+  root: string,
+  pluginConfigs: ConfigPlugin[],
+): Promise<CompletionItem[]> {
+  const requireFromWorkspace = createWorkspaceRequire(root);
+  const byLabel = new Map<string, CompletionItem>();
+
+  for (const pluginConfig of pluginConfigs) {
+    let resolvedPath: string;
+    try {
+      resolvedPath = requireFromWorkspace.resolve(pluginConfig.name);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      warnPluginOnce(
+        `resolve:${pluginConfig.name}`,
+        `[proto-lsp] Failed to load plugin \"${pluginConfig.name}\": ${message}`,
+      );
+      continue;
+    }
+
+    try {
+      const moduleUrl = pathToFileURL(resolvedPath).href;
+      const loaded = await import(moduleUrl);
+      const exported = extractPluginExport(loaded);
+      const plugin = await toPlugin(exported, pluginConfig.options);
+      if (!plugin) {
+        warnPluginOnce(
+          `shape:${pluginConfig.name}`,
+          `[proto-lsp] Invalid plugin export shape for \"${pluginConfig.name}\".`,
+        );
+        continue;
+      }
+      const metadataKeywords = plugin.languageServer?.metadataKeywords ?? [];
+      for (const keyword of metadataKeywords) {
+        if (!keyword || typeof keyword.label !== "string" || keyword.label.length === 0) {
+          continue;
+        }
+        if (!byLabel.has(keyword.label)) {
+          byLabel.set(keyword.label, toMetadataCompletionItem(keyword));
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      warnPluginOnce(
+        `import:${pluginConfig.name}`,
+        `[proto-lsp] Failed to import plugin \"${pluginConfig.name}\": ${message}`,
+      );
+    }
+  }
+
+  return Array.from(byLabel.values());
+}
+
+async function refreshPluginMetadataKeywords(force = false): Promise<void> {
+  if (!workspaceRoot) {
+    pluginMetadataKeywordCompletions = [];
+    return;
+  }
+
+  const configPath = path.join(workspaceRoot, ".protobuild.json");
+  if (!existsSync(configPath)) {
+    pluginConfigMtimeMs = -1;
+    pluginMetadataKeywordCompletions = [];
+    return;
+  }
+
+  let mtimeMs: number;
+  try {
+    mtimeMs = statSync(configPath).mtimeMs;
+  } catch {
+    return;
+  }
+
+  if (!force && mtimeMs === pluginConfigMtimeMs) {
+    return;
+  }
+
+  pluginConfigMtimeMs = mtimeMs;
+
+  try {
+    const raw = readFileSync(configPath, "utf8");
+    const parsed = JSON.parse(raw) as { plugins?: unknown };
+    const rawPlugins = Array.isArray(parsed.plugins) ? parsed.plugins : [];
+    const plugins = rawPlugins
+      .map((entry) => normalizeConfigPlugin(entry))
+      .filter((entry): entry is ConfigPlugin => !!entry);
+    pluginMetadataKeywordCompletions = await loadPluginMetadataKeywords(
+      workspaceRoot,
+      plugins,
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    warnPluginOnce(
+      "config:parse",
+      `[proto-lsp] Failed to parse .protobuild.json: ${message}`,
+    );
+    pluginMetadataKeywordCompletions = [];
   }
 }
 
@@ -668,18 +913,63 @@ function isRouteFieldPosition(document: TextDocument, position: Position): boole
     start: { line: 0, character: 0 },
     end: position,
   });
-  const context = getRouteContextAtPosition(fullPrefix);
+  const context = getBlockContextAtPosition(fullPrefix);
   return context === "route";
 }
 
-type BlockContext = "route" | "other";
+function isMetadataConstraintPosition(
+  document: TextDocument,
+  position: Position,
+): boolean {
+  const fullPrefix = document.getText({
+    start: { line: 0, character: 0 },
+    end: position,
+  });
+  const context = getBlockContextAtPosition(fullPrefix);
+  if (context !== "metadata") {
+    return false;
+  }
+
+  const linePrefix = document.getText({
+    start: { line: position.line, character: 0 },
+    end: position,
+  });
+  return /^\s*[A-Za-z0-9_$.\"']*$/.test(linePrefix);
+}
+
+type BlockContext = "route" | "metadata" | "other";
 
 type ContextToken = {
   type: "word" | "symbol";
   value: string;
+  index: number;
 };
 
-function getRouteContextAtPosition(prefix: string): BlockContext | null {
+function isLikelyMetadataOpen(prefix: string, openBraceIndex: number): boolean {
+  const boundary = Math.max(
+    prefix.lastIndexOf("\n", openBraceIndex - 1),
+    prefix.lastIndexOf(";", openBraceIndex - 1),
+    prefix.lastIndexOf("{", openBraceIndex - 1),
+    prefix.lastIndexOf("}", openBraceIndex - 1),
+    prefix.lastIndexOf(",", openBraceIndex - 1),
+  );
+  const segment = prefix.slice(boundary + 1, openBraceIndex).trim();
+  if (segment.length === 0) {
+    return false;
+  }
+
+  if (
+    /^(route|interface|controller|param|query|body|throws|returns?|path)\b/.test(
+      segment,
+    )
+  ) {
+    return false;
+  }
+
+  return /^[A-Za-z_$][A-Za-z0-9_$]*\s*\??\s*:?\s+.+$/.test(segment);
+}
+
+function getBlockContextAtPosition(prefix: string): BlockContext | null {
   const stack: BlockContext[] = [];
   let pendingRoute = false;
 
@@ -695,6 +985,8 @@ function getRouteContextAtPosition(prefix: string): BlockContext | null {
       if (pendingRoute) {
         stack.push("route");
         pendingRoute = false;
+      } else if (isLikelyMetadataOpen(prefix, token.index)) {
+        stack.push("metadata");
       } else {
         stack.push("other");
       }
@@ -778,7 +1070,7 @@ function tokenizeContext(
         }
         index += 1;
       }
-      tokens.push({ type: "word", value: input.slice(start, index) });
+      tokens.push({ type: "word", value: input.slice(start, index), index: start });
       continue;
     }
 
@@ -796,7 +1088,7 @@ function tokenizeContext(
       char === "[" ||
       char === "]"
     ) {
-      tokens.push({ type: "symbol", value: char });
+      tokens.push({ type: "symbol", value: char, index });
     }
 
     index += 1;

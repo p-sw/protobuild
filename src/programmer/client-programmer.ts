@@ -310,7 +310,7 @@ function renderProtoValue(value: ProtoValue): TypeNode {
       ? (record.$optional as string[])
       : [];
     const entries = Object.entries(record).filter(
-      ([key]) => key !== "$optional" && key !== "$zod",
+      ([key]) => key !== "$optional" && key !== "$metadata",
     );
 
     if (entries.length === 0) {

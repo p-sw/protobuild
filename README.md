@@ -1,6 +1,6 @@
 # ProtoBuild
 
-`.pr` Proto 소스를 NestJS 프로토타입 클래스와 프론트엔드용 클라이언트 코드로 변환해주는 패키지입니다.
+`.pr` Proto 소스를 플러그인 기반 서버 코드와 프론트엔드용 클라이언트 코드로 변환해주는 패키지입니다.
 
 `app.pr`
 
@@ -36,7 +36,7 @@ route login@post {
 $ bun run protobuild
 ```
 
-`app.proto.ts`
+`app.nest.ts` (with `protobuild-nestjs` plugin)
 
 ```ts
 import { Get, Post } from "@nestjs/common";
@@ -82,6 +82,8 @@ export namespace Login {
 
 ```sh
 $ bun add @petdoc/protobuild
+$ bun add protobuild-nestjs
+$ bun add protobuild-zod
 $ bun add zod
 ```
 
@@ -92,12 +94,14 @@ $ bun add zod
 ```json
 {
   "input": ["src/**/*.pr"],
-  "clientOutput": "./client"
+  "clientOutput": "./client",
+  "plugins": ["protobuild-nestjs", "protobuild-zod"]
 }
 ```
 
 - `input`: proto 파일(glob)
 - `clientOutput`: 클라이언트 코드 출력 경로
+- `plugins`: protobuild 플러그인 목록
 
 vscode에서 `.protobuild.json` 스키마를 연결하려면:
 
@@ -155,7 +159,7 @@ vscode에서 `.protobuild.json` 스키마를 연결하려면:
 
 ### Zod 출력
 
-`nest-programmer`는 타입과 함께 Zod 스키마도 생성합니다.
+`protobuild-zod` 플러그인은 타입 메타데이터를 기반으로 Zod 스키마를 생성합니다.
 
 - `interface User { ... }` -> `export const UserSchema = z.object(...)`
 - `route` 네임스페이스 안에 `ParamSchema`, `QuerySchema`, `BodySchema`, `ReturnSchema`를 생성합니다.

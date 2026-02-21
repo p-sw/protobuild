@@ -78,6 +78,18 @@ export function getProtoTsPath(protoJsonPath: string): string {
   return path.join(directory, `${baseName}.proto.ts`);
 }
 
+export function getProtoNestTsPath(protoJsonPath: string): string {
+  const directory = path.dirname(protoJsonPath);
+  const baseName = getProtoBaseName(protoJsonPath);
+  return path.join(directory, `${baseName}.nest.ts`);
+}
+
+export function getProtoZodTsPath(protoJsonPath: string): string {
+  const directory = path.dirname(protoJsonPath);
+  const baseName = getProtoBaseName(protoJsonPath);
+  return path.join(directory, `${baseName}.zod.ts`);
+}
+
 export function getProtoControllerName(protoJsonPath: string): string {
   const baseName = getProtoBaseName(protoJsonPath);
   return `${toPascalCase(baseName)}Controller`;
@@ -226,11 +238,13 @@ function getObjectMetadata(value: ProtoValue): {
     Array.isArray(record.$optional) ? record.$optional : [],
   );
   const zodConstraints =
-    record.$zod && typeof record.$zod === "object" && !Array.isArray(record.$zod)
-      ? (record.$zod as Record<string, ProtoFieldConstraints>)
+    record.$metadata
+      && typeof record.$metadata === "object"
+      && !Array.isArray(record.$metadata)
+      ? (record.$metadata as Record<string, ProtoFieldConstraints>)
       : {};
   const entries = Object.entries(record)
-    .filter(([key]) => key !== "$optional" && key !== "$zod")
+    .filter(([key]) => key !== "$optional" && key !== "$metadata")
     .map(
       ([key, nestedValue]) =>
         [key, (nestedValue ?? "undefined") as ProtoValue] as [string, ProtoValue],
@@ -802,9 +816,143 @@ export function generateProtoModule(proto: IProto): string {
   return sections.join("\n\n");
 }
 
+export function generateProtoNestModule(proto: IProto): string {
+  const sections: string[] = [];
+  const imports = getDecoratorImports(proto);
+
+  if (imports.length > 0) {
+    sections.push(printStatements([createImportDeclaration(imports, "@nestjs/common")]));
+  }
+
+  if (proto.types && Object.keys(proto.types).length > 0) {
+    const typeStatements: Statement[] = [];
+    for (const [typeName, typeValue] of Object.entries(proto.types)) {
+      typeStatements.push(createExportedTypeAlias(typeName, renderProtoValue(typeValue)));
+    }
+    sections.push(printStatements(typeStatements));
+  }
+
+  const routeSections = Object.entries(proto.routes).map(
+    ([routeKey, route], index) => {
+      const exportName = getPascalRouteName(routeKey, index + 1);
+      const decorator = methodDecoratorMap[route.method];
+
+      const returnStatement = createReturnStatement(
+        createCallExpression(createIdentifier(decorator), [
+          createPropertyAccessExpression(createIdentifier(exportName), "path"),
+        ]),
+      );
+
+      const functionDeclaration = createFunctionDeclaration(
+        exportName,
+        [],
+        createTypeReference("MethodDecorator"),
+        [returnStatement],
+        true,
+      );
+
+      const namespaceStatements: Statement[] = [
+        createConstDeclaration(
+          "method",
+          createAsConst(createStringLiteral(route.method)),
+          true,
+        ),
+        createConstDeclaration("path", createStringLiteral(route.path), true),
+      ];
+
+      emitTypeBlock(namespaceStatements, "Param", route.param);
+      emitTypeBlock(namespaceStatements, "Query", route.query);
+      emitTypeBlock(namespaceStatements, "Body", route.body);
+      emitTypeBlock(namespaceStatements, "Return", route.returns);
+
+      const namespaceDeclaration = createNamespaceDeclaration(
+        exportName,
+        namespaceStatements,
+      );
+
+      return printStatements([functionDeclaration, namespaceDeclaration]);
+    },
+  );
+
+  if (routeSections.length > 0) {
+    sections.push(routeSections.join("\n\n"));
+  }
+
+  return sections.join("\n\n");
+}
+
+export function generateProtoZodModule(proto: IProto): string {
+  const sections: string[] = [];
+  const hasZodSchema =
+    (proto.types && Object.keys(proto.types).length > 0) ||
+    Object.values(proto.routes).some(
+      (route) => route.param || route.query || route.body || route.returns,
+    );
+
+  if (hasZodSchema) {
+    sections.push(printStatements([createImportDeclaration(["z"], "zod")]));
+  }
+
+  if (proto.types && Object.keys(proto.types).length > 0) {
+    const typeStatements: Statement[] = [];
+    for (const [typeName, typeValue] of Object.entries(proto.types)) {
+      typeStatements.push(
+        createConstDeclaration(`${typeName}Schema`, renderProtoZodValue(typeValue), true),
+      );
+    }
+    sections.push(printStatements(typeStatements));
+  }
+
+  const routeSections = Object.entries(proto.routes).map(
+    ([routeKey], index) => {
+      const exportName = getPascalRouteName(routeKey, index + 1);
+      const route = proto.routes[routeKey];
+      if (!route) {
+        return "";
+      }
+      const namespaceStatements: Statement[] = [];
+
+      emitSchemaBlock(namespaceStatements, "Param", route.param);
+      emitSchemaBlock(namespaceStatements, "Query", route.query);
+      emitSchemaBlock(namespaceStatements, "Body", route.body);
+      emitSchemaBlock(namespaceStatements, "Return", route.returns);
+
+      if (namespaceStatements.length === 0) {
+        return "";
+      }
+
+      const namespaceDeclaration = createNamespaceDeclaration(
+        exportName,
+        namespaceStatements,
+      );
+      return printStatements([namespaceDeclaration]);
+    },
+  ).filter(Boolean);
+
+  if (routeSections.length > 0) {
+    sections.push(routeSections.join("\n\n"));
+  }
+
+  return sections.join("\n\n");
+}
+
 export function writeProtoModule(proto: IProto, protoJsonPath: string): string {
   const content = warning + generateProtoModule(proto);
   const outputPath = getProtoTsPath(protoJsonPath);
+  writeFileSync(outputPath, content, "utf8");
+  return outputPath;
+}
+
+export function writeProtoNestModule(proto: IProto, protoJsonPath: string): string {
+  const content = warning + generateProtoNestModule(proto);
+  const outputPath = getProtoNestTsPath(protoJsonPath);
+  writeFileSync(outputPath, content, "utf8");
+  return outputPath;
+}
+
+export function writeProtoZodModule(proto: IProto, protoJsonPath: string): string {
+  const content = warning + generateProtoZodModule(proto);
+  const outputPath = getProtoZodTsPath(protoJsonPath);
   writeFileSync(outputPath, content, "utf8");
   return outputPath;
 }
