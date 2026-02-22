@@ -6,3 +6,5 @@ example
 .vscode
 .env
 extensions
+plugins
+docs
