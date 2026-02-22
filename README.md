@@ -5,26 +5,35 @@
 `app.pr`
 
 ```pr
+description "로그인 성공 토큰";
 interface loginToken {
+  description "액세스 토큰 문자열";
   token string;
 }
 
+description "이름으로 인사말을 반환";
 route helloWorld@get {
   path /hello/:name;
   param {
+    description "URL path의 name 파라미터";
     name string;
   }
   query {
+    description "느낌표 출력 여부";
     exclamation? boolean;
   }
   returns string;
 }
 
+description "로그인 요청";
 route login@post {
   path /login;
   body {
+    description "인증 정보";
     auth {
+      description "로그인 ID";
       username string;
+      description "비밀번호";
       password string;
     }
   }
@@ -123,12 +132,14 @@ vscode에서 `.protobuild.json` 스키마를 연결하려면:
 루트에서 사용할 수 있는 선언:
 
 - `controller <Name>;`
+- `description "<text>";` (다음 `interface` 또는 `route` 선언에 설명 부여)
 - `interface <TypeName> { ... }`
 - `route <RouteName>@<method> { ... }`
 
 `route` 블록에서 사용할 수 있는 필드:
 
 - `path /path/:id;`
+- `description "<text>";`
 - `param { ... }`
 - `query { ... }`
 - `body { ... }` (`post`, `put`, `patch`에서만 허용)
@@ -139,6 +150,7 @@ vscode에서 `.protobuild.json` 스키마를 연결하려면:
 
 - 스칼라: `string`, `number`, `boolean`, `null`, `undefined`, `object`
 - 객체: `{ key string; nested { value number; } }`
+- 객체 키 설명: `description "<text>";`를 키 선언 바로 앞에 배치
 - 배열: `string[]`, `(string | number)[]`
 - 유니온/인터섹션: `A | B`, `A & B`
 - ref: `User` (interface 이름 참조)

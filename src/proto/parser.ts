@@ -27,14 +27,19 @@ export type ProtoConstraintValue = string | number | boolean;
 export type ProtoFieldConstraints = Record<string, ProtoConstraintValue>;
 
 export type ProtoFieldMetadata = Record<string, ProtoFieldConstraints>;
+export type ProtoFieldDescriptions = Record<string, string>;
 
 export interface ProtoObject {
   $optional?: string[];
   $metadata?: ProtoFieldMetadata;
+  $description?: string;
+  $descriptions?: ProtoFieldDescriptions;
   [key: string]:
     | ProtoValue
     | string[]
     | ProtoFieldMetadata
+    | ProtoFieldDescriptions
+    | string
     | undefined;
 }
 
@@ -106,6 +111,7 @@ export type ProtoMethod =
 export interface IProtoRoute {
   path: string;
   method: ProtoMethod;
+  description?: string;
   param?: ProtoObject;
   query?: ProtoObject;
   body?: ProtoObject;
@@ -189,13 +195,28 @@ class Parser {
     const routes: Record<string, IProtoRoute> = {};
     const types: Record<string, ProtoValue> = {};
     let controller: string | undefined;
+    let pendingDeclarationDescription: string | undefined;
 
     while (!this.isAtEnd()) {
       if (this.matchSymbol(";")) {
         continue;
       }
 
+      const declarationDescription = this.matchDescriptionDeclaration(
+        "declaration description",
+      );
+      if (declarationDescription !== undefined) {
+        if (pendingDeclarationDescription !== undefined) {
+          this.error("Duplicate description declaration.");
+        }
+        pendingDeclarationDescription = declarationDescription;
+        continue;
+      }
+
       if (this.matchKeyword("controller")) {
+        if (pendingDeclarationDescription !== undefined) {
+          this.error("Description can only be applied to interface or route.");
+        }
         if (controller) {
           this.error("Duplicate controller declaration.");
         }
@@ -204,24 +225,33 @@ class Parser {
       }
 
       if (this.matchKeyword("interface")) {
-        const { name, value } = this.parseInterface();
+        const { name, value } = this.parseInterface(pendingDeclarationDescription);
         if (types[name]) {
           this.error(`Duplicate interface name "${name}".`);
         }
         types[name] = value;
+        pendingDeclarationDescription = undefined;
         continue;
       }
 
       if (this.matchKeyword("route")) {
-        const { name, route } = this.parseRoute();
+        const { name, route } = this.parseRoute(pendingDeclarationDescription);
         if (routes[name]) {
           this.error(`Duplicate route name "${name}".`);
         }
         routes[name] = route;
+        pendingDeclarationDescription = undefined;
         continue;
       }
 
+      if (pendingDeclarationDescription !== undefined) {
+        this.error("Description must be followed by an interface or route declaration.");
+      }
       this.error("Unexpected token.");
+    }
+
+    if (pendingDeclarationDescription !== undefined) {
+      this.error("Description must be followed by an interface or route declaration.");
     }
 
     const proto: IProto = { routes };
@@ -242,15 +272,18 @@ class Parser {
     return name;
   }
 
-  private parseInterface(): { name: string; value: ProtoValue } {
+  private parseInterface(description?: string): { name: string; value: ProtoValue } {
     const nameToken = this.expectIdentifierToken("interface name");
     const name = this.assertStrictIdentifier(nameToken, "interface name");
     const value = this.parseObjectType();
+    if (description !== undefined) {
+      value.$description = description;
+    }
     this.matchSymbol(";");
     return { name, value };
   }
 
-  private parseRoute(): { name: string; route: IProtoRoute } {
+  private parseRoute(description?: string): { name: string; route: IProtoRoute } {
     const nameToken = this.expectIdentifierToken("route name");
     const name = this.assertStrictIdentifier(nameToken, "route name");
     this.expectSymbol("@", "route method separator");
@@ -264,12 +297,24 @@ class Parser {
       path: "",
       method,
     };
+    if (description !== undefined) {
+      route.description = description;
+    }
     const throwEntries: ProtoThrow[] = [];
 
     this.expectSymbol("{", "route block start");
 
     while (!this.checkSymbol("}")) {
       if (this.matchSymbol(";") || this.matchSymbol(",")) {
+        continue;
+      }
+
+      const routeDescription = this.matchDescriptionDeclaration("route description");
+      if (routeDescription !== undefined) {
+        if (route.description !== undefined) {
+          this.error("Duplicate route description declaration.");
+        }
+        route.description = routeDescription;
         continue;
       }
 
@@ -394,14 +439,55 @@ class Parser {
     this.error("Expected a path literal or string.");
   }
 
+  private parseDescription(context: string): string {
+    const token = this.peek();
+    if (token.type !== "string") {
+      this.error(`Expected ${context} string.`);
+    }
+    this.advance();
+    return token.value;
+  }
+
+  private isDescriptionDeclarationStart(): boolean {
+    const token = this.peek();
+    if (token.type !== "identifier" || token.value !== "description") {
+      return false;
+    }
+    const next = this.tokens[this.index + 1] ?? this.tokens[this.tokens.length - 1]!;
+    return next.type === "string";
+  }
+
+  private matchDescriptionDeclaration(context: string): string | undefined {
+    if (!this.isDescriptionDeclarationStart()) {
+      return undefined;
+    }
+    this.advance();
+    const description = this.parseDescription(context);
+    this.matchSymbol(";");
+    return description;
+  }
+
   private parseObjectType(): ProtoObject {
     this.expectSymbol("{", "object type start");
     const record: ProtoObject = {};
     const optionalKeys: string[] = [];
     const fieldMetadata: ProtoFieldMetadata = {};
+    const fieldDescriptions: ProtoFieldDescriptions = {};
+    let pendingFieldDescription: string | undefined;
 
     while (!this.checkSymbol("}")) {
       if (this.matchSymbol(",") || this.matchSymbol(";")) {
+        continue;
+      }
+
+      const propertyDescription = this.matchDescriptionDeclaration(
+        "property description",
+      );
+      if (propertyDescription !== undefined) {
+        if (pendingFieldDescription !== undefined) {
+          this.error("Duplicate property description declaration.");
+        }
+        pendingFieldDescription = propertyDescription;
         continue;
       }
 
@@ -430,6 +516,10 @@ class Parser {
         optionalKeys.push(name);
       }
       record[name] = value;
+      if (pendingFieldDescription !== undefined) {
+        fieldDescriptions[name] = pendingFieldDescription;
+        pendingFieldDescription = undefined;
+      }
       if (constraints && Object.keys(constraints).length > 0) {
         fieldMetadata[name] = constraints;
       }
@@ -439,6 +529,9 @@ class Parser {
       }
     }
 
+    if (pendingFieldDescription !== undefined) {
+      this.error("Description must be followed by a property declaration.");
+    }
     this.expectSymbol("}", "object type end");
 
     if (optionalKeys.length > 0) {
@@ -446,6 +539,9 @@ class Parser {
     }
     if (Object.keys(fieldMetadata).length > 0) {
       record.$metadata = fieldMetadata;
+    }
+    if (Object.keys(fieldDescriptions).length > 0) {
+      record.$descriptions = fieldDescriptions;
     }
 
     return record;
@@ -612,9 +708,21 @@ class Parser {
     const record: ProtoObject = {};
     const optionalKeys: string[] = [];
     const fieldMetadata: ProtoFieldMetadata = {};
+    const fieldDescriptions: ProtoFieldDescriptions = {};
+    let pendingFieldDescription: string | undefined;
 
     while (!this.checkSymbol("}")) {
       if (this.matchSymbol(",") || this.matchSymbol(";")) {
+        continue;
+      }
+      const propertyDescription = this.matchDescriptionDeclaration(
+        "property description",
+      );
+      if (propertyDescription !== undefined) {
+        if (pendingFieldDescription !== undefined) {
+          this.error("Duplicate property description declaration.");
+        }
+        pendingFieldDescription = propertyDescription;
         continue;
       }
       const nameToken = this.expectIdentifierToken("property name");
@@ -642,6 +750,10 @@ class Parser {
         optionalKeys.push(name);
       }
       record[name] = value;
+      if (pendingFieldDescription !== undefined) {
+        fieldDescriptions[name] = pendingFieldDescription;
+        pendingFieldDescription = undefined;
+      }
       if (constraints && Object.keys(constraints).length > 0) {
         fieldMetadata[name] = constraints;
       }
@@ -650,12 +762,18 @@ class Parser {
       }
     }
 
+    if (pendingFieldDescription !== undefined) {
+      this.error("Description must be followed by a property declaration.");
+    }
     this.expectSymbol("}", "object type end");
     if (optionalKeys.length > 0) {
       record.$optional = optionalKeys;
     }
     if (Object.keys(fieldMetadata).length > 0) {
       record.$metadata = fieldMetadata;
+    }
+    if (Object.keys(fieldDescriptions).length > 0) {
+      record.$descriptions = fieldDescriptions;
     }
     return record;
   }

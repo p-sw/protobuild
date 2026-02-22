@@ -17,6 +17,7 @@ import {
   createExportedTypeAlias,
   createFunctionDeclaration,
   createIdentifier,
+  createJsDocComment,
   createIntersectionType,
   createImportDeclaration,
   createLiteralType,
@@ -231,6 +232,7 @@ function createStringLiteralUnion(keys: string[]): TypeNode {
 function getObjectMetadata(value: ProtoValue): {
   optionalKeys: Set<string>;
   zodConstraints: Record<string, ProtoFieldConstraints>;
+  keyDescriptions: Record<string, string>;
   entries: Array<[string, ProtoValue]>;
 } {
   const record = value as ProtoObject;
@@ -243,8 +245,20 @@ function getObjectMetadata(value: ProtoValue): {
       && !Array.isArray(record.$metadata)
       ? (record.$metadata as Record<string, ProtoFieldConstraints>)
       : {};
+  const keyDescriptions =
+    record.$descriptions
+      && typeof record.$descriptions === "object"
+      && !Array.isArray(record.$descriptions)
+      ? (record.$descriptions as Record<string, string>)
+      : {};
   const entries = Object.entries(record)
-    .filter(([key]) => key !== "$optional" && key !== "$metadata")
+    .filter(
+      ([key]) =>
+        key !== "$optional"
+        && key !== "$metadata"
+        && key !== "$description"
+        && key !== "$descriptions",
+    )
     .map(
       ([key, nestedValue]) =>
         [key, (nestedValue ?? "undefined") as ProtoValue] as [string, ProtoValue],
@@ -252,8 +266,17 @@ function getObjectMetadata(value: ProtoValue): {
   return {
     optionalKeys,
     zodConstraints,
+    keyDescriptions,
     entries,
   };
+}
+
+function getTypeDescription(value: ProtoValue): string | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const description = (value as ProtoObject).$description;
+  return typeof description === "string" ? description : undefined;
 }
 
 function renderProtoValue(value: ProtoValue): TypeNode {
@@ -330,10 +353,13 @@ function renderProtoValue(value: ProtoValue): TypeNode {
     }
 
     const properties = entries.map(([key, nestedValue]) => {
-      return createPropertySignature(
-        key,
-        renderProtoValue(nestedValue),
-        metadata.optionalKeys.has(key),
+      return createJsDocComment(
+        createPropertySignature(
+          key,
+          renderProtoValue(nestedValue),
+          metadata.optionalKeys.has(key),
+        ),
+        metadata.keyDescriptions[key],
       );
     });
     return createTypeLiteral(properties);
@@ -755,7 +781,12 @@ export function generateProtoModule(proto: IProto): string {
   if (proto.types && Object.keys(proto.types).length > 0) {
     const typeStatements: Statement[] = [];
     for (const [typeName, typeValue] of Object.entries(proto.types)) {
-      typeStatements.push(createExportedTypeAlias(typeName, renderProtoValue(typeValue)));
+      typeStatements.push(
+        createJsDocComment(
+          createExportedTypeAlias(typeName, renderProtoValue(typeValue)),
+          getTypeDescription(typeValue),
+        ),
+      );
       typeStatements.push(
         createConstDeclaration(`${typeName}Schema`, renderProtoZodValue(typeValue), true),
       );
@@ -805,7 +836,10 @@ export function generateProtoModule(proto: IProto): string {
         namespaceStatements,
       );
 
-      return printStatements([functionDeclaration, namespaceDeclaration]);
+      return printStatements([
+        createJsDocComment(functionDeclaration, route.description),
+        namespaceDeclaration,
+      ]);
     },
   );
 
@@ -827,7 +861,12 @@ export function generateProtoNestModule(proto: IProto): string {
   if (proto.types && Object.keys(proto.types).length > 0) {
     const typeStatements: Statement[] = [];
     for (const [typeName, typeValue] of Object.entries(proto.types)) {
-      typeStatements.push(createExportedTypeAlias(typeName, renderProtoValue(typeValue)));
+      typeStatements.push(
+        createJsDocComment(
+          createExportedTypeAlias(typeName, renderProtoValue(typeValue)),
+          getTypeDescription(typeValue),
+        ),
+      );
     }
     sections.push(printStatements(typeStatements));
   }
@@ -870,7 +909,10 @@ export function generateProtoNestModule(proto: IProto): string {
         namespaceStatements,
       );
 
-      return printStatements([functionDeclaration, namespaceDeclaration]);
+      return printStatements([
+        createJsDocComment(functionDeclaration, route.description),
+        namespaceDeclaration,
+      ]);
     },
   );
 

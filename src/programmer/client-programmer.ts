@@ -5,6 +5,7 @@ import type {
   IProto,
   IProtoRoute,
   ProtoMethod,
+  ProtoObject,
   ProtoValue,
 } from "../protoloader.js";
 import {
@@ -15,6 +16,7 @@ import {
   createIdentifier,
   createImportDeclaration,
   createIntersectionType,
+  createJsDocComment,
   createLiteralType,
   createPropertyAccessExpression,
   createPropertyName,
@@ -233,6 +235,48 @@ function createStringLiteralUnion(keys: string[]): TypeNode {
   return createUnionType(keys.map((key) => createLiteralType(key)));
 }
 
+function getObjectMetadata(value: ProtoValue): {
+  optionalKeys: Set<string>;
+  keyDescriptions: Record<string, string>;
+  entries: Array<[string, ProtoValue]>;
+} {
+  const record = value as ProtoObject;
+  const optionalKeys = new Set(
+    Array.isArray(record.$optional) ? record.$optional : [],
+  );
+  const keyDescriptions =
+    record.$descriptions
+      && typeof record.$descriptions === "object"
+      && !Array.isArray(record.$descriptions)
+      ? (record.$descriptions as Record<string, string>)
+      : {};
+  const entries = Object.entries(record)
+    .filter(
+      ([key]) =>
+        key !== "$optional"
+        && key !== "$metadata"
+        && key !== "$description"
+        && key !== "$descriptions",
+    )
+    .map(
+      ([key, nestedValue]) =>
+        [key, (nestedValue ?? "undefined") as ProtoValue] as [string, ProtoValue],
+    );
+  return {
+    optionalKeys,
+    keyDescriptions,
+    entries,
+  };
+}
+
+function getTypeDescription(value: ProtoValue): string | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const description = (value as ProtoObject).$description;
+  return typeof description === "string" ? description : undefined;
+}
+
 function renderProtoValue(value: ProtoValue): TypeNode {
   if (typeof value === "string") {
     return createTypeFromName(value);
@@ -302,16 +346,8 @@ function renderProtoValue(value: ProtoValue): TypeNode {
   }
 
   if (value && typeof value === "object") {
-    const record = value as Record<
-      string,
-      ProtoValue | string[] | Record<string, unknown> | undefined
-    >;
-    const optionalKeys = Array.isArray(record.$optional)
-      ? (record.$optional as string[])
-      : [];
-    const entries = Object.entries(record).filter(
-      ([key]) => key !== "$optional" && key !== "$metadata",
-    );
+    const metadata = getObjectMetadata(value);
+    const entries = metadata.entries;
 
     if (entries.length === 0) {
       return createTypeLiteral([]);
@@ -319,10 +355,13 @@ function renderProtoValue(value: ProtoValue): TypeNode {
 
     const properties = entries.map(([key, nestedValue]) => {
       const resolvedValue = (nestedValue ?? "undefined") as ProtoValue;
-      return createPropertySignature(
-        key,
-        renderProtoValue(resolvedValue),
-        optionalKeys.includes(key),
+      return createJsDocComment(
+        createPropertySignature(
+          key,
+          renderProtoValue(resolvedValue),
+          metadata.optionalKeys.has(key),
+        ),
+        metadata.keyDescriptions[key],
       );
     });
     return createTypeLiteral(properties);
@@ -1119,24 +1158,27 @@ function createClientMethodFunction(
     ),
   );
 
-  return ts.factory.createFunctionDeclaration(
-    [ts.factory.createModifier(ts.SyntaxKind.AsyncKeyword)],
-    undefined,
-    name,
-    undefined,
-    [
-      ts.factory.createParameterDeclaration(
-        undefined,
-        undefined,
-        "params",
-        hasRouteParams
-          ? undefined
-          : ts.factory.createToken(ts.SyntaxKind.QuestionToken),
-        createTypeReference(paramsTypeName),
-      ),
-    ],
-    createTypeReference("Promise", [createTypeReference(returnTypeName)]),
-    ts.factory.createBlock(statements, true),
+  return createJsDocComment(
+    ts.factory.createFunctionDeclaration(
+      [ts.factory.createModifier(ts.SyntaxKind.AsyncKeyword)],
+      undefined,
+      name,
+      undefined,
+      [
+        ts.factory.createParameterDeclaration(
+          undefined,
+          undefined,
+          "params",
+          hasRouteParams
+            ? undefined
+            : ts.factory.createToken(ts.SyntaxKind.QuestionToken),
+          createTypeReference(paramsTypeName),
+        ),
+      ],
+      createTypeReference("Promise", [createTypeReference(returnTypeName)]),
+      ts.factory.createBlock(statements, true),
+    ),
+    route.description,
   );
 }
 
@@ -1189,7 +1231,10 @@ export function generateProtoClient(
   if (proto.types && Object.keys(proto.types).length > 0) {
     const typeStatements = Object.entries(proto.types).map(
       ([typeName, typeValue]) =>
-        createExportedTypeAlias(typeName, renderProtoValue(typeValue)),
+        createJsDocComment(
+          createExportedTypeAlias(typeName, renderProtoValue(typeValue)),
+          getTypeDescription(typeValue),
+        ),
     );
     sections.push(printStatements(typeStatements));
   }

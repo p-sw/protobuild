@@ -1,28 +1,40 @@
+description "Login success response";
 interface loginToken {
+  description "JWT token";
   token string;
+  description "Raw password (excluded in some responses)";
   password string;
 }
 
+description "Login failure response";
 interface loginError {
+  description "Failure reason";
   reason string;
 }
 
+description "Greets user by path name";
 route helloWorld@get {
   path /hello/:name;
   param {
+    description "User name from path";
     name string;
   }
   query {
+    description "Whether to append an exclamation";
     exclamation? boolean;
   }
   returns string;
 }
 
+description "Performs login and returns a token";
 route login@post {
   path /login;
   body {
+    description "Authentication payload";
     auth {
+      description "Username";
       username string { minLength 3, maxLength: 30 };
+      description "Password";
       password string { minLength 8 };
     }
   }

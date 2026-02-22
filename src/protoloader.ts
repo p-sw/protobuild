@@ -8,6 +8,7 @@ export type {
   IProto,
   IProtoRoute,
   ProtoConstraintValue,
+  ProtoFieldDescriptions,
   ProtoFieldMetadata,
   ProtoFieldConstraints,
   ProtoAnd,

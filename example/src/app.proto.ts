@@ -7,15 +7,20 @@ import { Get, Post } from "@nestjs/common";
 import { z } from "zod";
 
 
+/** Login success response */
 export type loginToken = {
+    /** JWT token */
     token: string;
+    /** Raw password (excluded in some responses) */
     password: string;
 };
 export const loginTokenSchema = z.object({
     token: z.string(),
     password: z.string()
 });
+/** Login failure response */
 export type loginError = {
+    /** Failure reason */
     reason: string;
 };
 export const loginErrorSchema = z.object({
@@ -23,6 +28,7 @@ export const loginErrorSchema = z.object({
 });
 
 
+/** Greets user by path name */
 export function HelloWorld(): MethodDecorator {
     return Get(HelloWorld.path);
 }
@@ -30,9 +36,11 @@ export namespace HelloWorld {
     export const method = "get" as const;
     export const path = "/hello/:name";
     export type Param = {
+        /** User name from path */
         name: string;
     };
     export type Query = {
+        /** Whether to append an exclamation */
         exclamation?: boolean;
     };
     export type Return = string;
@@ -46,6 +54,7 @@ export namespace HelloWorld {
 }
 
 
+/** Performs login and returns a token */
 export function Login(): MethodDecorator {
     return Post(Login.path);
 }
@@ -53,8 +62,11 @@ export namespace Login {
     export const method = "post" as const;
     export const path = "/login";
     export type Body = {
+        /** Authentication payload */
         auth: {
+            /** Username */
             username: string;
+            /** Password */
             password: string;
         };
     };

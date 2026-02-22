@@ -6,20 +6,27 @@
 import { buildPath, buildUrl, SuccessStatusCode } from "./_client-helpers.js";
 
 
+/** Login success response */
 export type loginToken = {
+    /** JWT token */
     token: string;
+    /** Raw password (excluded in some responses) */
     password: string;
 };
+/** Login failure response */
 export type loginError = {
+    /** Failure reason */
     reason: string;
 };
 
 
 export type AppControllerHelloWorldParams = {
     param: {
+        /** User name from path */
         name: string;
     };
     query: {
+        /** Whether to append an exclamation */
         exclamation?: boolean;
     };
     baseUrl?: string;
@@ -30,6 +37,7 @@ export type AppControllerHelloWorldReturn = {
     statusCode: SuccessStatusCode;
     body: string;
 };
+/** Greets user by path name */
 async function AppControllerHelloWorld(params: AppControllerHelloWorldParams): Promise<AppControllerHelloWorldReturn> {
     const path = buildPath("/hello/:name", params.param);
     const url = buildUrl(params.baseUrl, path, params.query);
@@ -50,8 +58,11 @@ async function AppControllerHelloWorld(params: AppControllerHelloWorldParams): P
 }
 export type AppControllerLoginParams = {
     body: {
+        /** Authentication payload */
         auth: {
+            /** Username */
             username: string;
+            /** Password */
             password: string;
         };
     };
@@ -66,6 +77,7 @@ export type AppControllerLoginReturn = {
     statusCode: 403;
     body: loginError;
 };
+/** Performs login and returns a token */
 async function AppControllerLogin(params: AppControllerLoginParams): Promise<AppControllerLoginReturn> {
     const path = buildPath("/login", undefined);
     const url = buildUrl(params.baseUrl, path, undefined);

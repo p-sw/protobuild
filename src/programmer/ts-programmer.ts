@@ -252,6 +252,33 @@ export function createAsConst(expression: ts.Expression): ts.Expression {
   );
 }
 
+export function createJsDocComment<T extends ts.Node>(
+  node: T,
+  description?: string,
+): T {
+  if (!description) {
+    return node;
+  }
+  const normalized = description
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/\*\//g, "*\\/"))
+    .join("\n * ")
+    .trim();
+
+  if (normalized.length === 0) {
+    return node;
+  }
+
+  ts.addSyntheticLeadingComment(
+    node,
+    ts.SyntaxKind.MultiLineCommentTrivia,
+    `* ${normalized} `,
+    true,
+  );
+  return node;
+}
+
 export function printStatements(statements: ts.Statement[]): string {
   if (statements.length === 0) {
     return "";

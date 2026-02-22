@@ -51,6 +51,7 @@ const keywordCompletions: CompletionItem[] = [
   "controller",
   "interface",
   "route",
+  "description",
   "path",
   "param",
   "query",
@@ -115,6 +116,7 @@ const nonTypeDeclarationKeywords = new Set([
 
 const routeFieldLabels = new Set([
   "path",
+  "description",
   "param",
   "query",
   "body",
@@ -126,6 +128,7 @@ const hoverDocs: Record<string, string> = {
   controller: "Declare default controller name: `controller AppController;`",
   interface: "Declare reusable type block: `interface User { ... }`",
   route: "Declare API route: `route GetUser@get { ... }`",
+  description: "Attach JSDoc text: `description \"...\";`",
   path: "Set route path: `path /users/:id;`",
   param: "Define route params object type.",
   query: "Define querystring object type.",
@@ -959,7 +962,7 @@ function isLikelyMetadataOpen(prefix: string, openBraceIndex: number): boolean {
   }
 
   if (
-    /^(route|interface|controller|param|query|body|throws|returns?|path)\b/.test(
+    /^(route|interface|controller|param|query|body|throws|returns?|path|description)\b/.test(
       segment,
     )
   ) {

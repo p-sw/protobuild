@@ -24,7 +24,9 @@
 
 ## Commit & Pull Request Guidelines
 - Commits follow a Conventional Commits style with prefixes like `feat:` and `fix:` (see git history).
-- Keep messages short and scoped, e.g., `feat: add build command`.
+- Based on `git log`, preferred commit prefixes are `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, and `ci:`.
+- Keep messages short and scoped, usually in Korean, e.g., `feat: 플러그인 시스템 업데이트`.
+- After finishing changes, create a commit before ending the task.
 - PRs should include a brief summary, a list of changes, and how you verified them.
 - If changes affect CLI behavior, include example commands and expected output snippets.
 
