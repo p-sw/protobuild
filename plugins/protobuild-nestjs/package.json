@@ -1,5 +1,5 @@
 {
-  "name": "protobuild-nestjs",
+  "name": "@petdoc/protobuild-nestjs",
   "version": "0.1.0",
   "type": "module",
   "main": "./index.js",

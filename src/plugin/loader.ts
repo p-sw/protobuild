@@ -9,6 +9,8 @@ export interface LoadedPlugin {
   plugin: ProtobuildPlugin;
 }
 
+const PETDOC_SCOPE = "@petdoc";
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
@@ -50,19 +52,35 @@ function createWorkspaceRequire(cwd: string): NodeRequire {
   }
 }
 
+function getModuleNameCandidates(pluginName: string): string[] {
+  if (pluginName.startsWith("@")) {
+    return [pluginName];
+  }
+
+  return [`${PETDOC_SCOPE}/${pluginName}`, pluginName];
+}
+
 async function importPluginModule(config: IConfigPlugin, cwd: string): Promise<unknown> {
   const requireFromWorkspace = createWorkspaceRequire(cwd);
+  const moduleNameCandidates = getModuleNameCandidates(config.name);
+  const resolveErrors: string[] = [];
 
-  try {
-    const resolvedPath = requireFromWorkspace.resolve(config.name);
-    const moduleUrl = pathToFileURL(resolvedPath).href;
-    return await import(moduleUrl);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(
-      `Failed to resolve plugin "${config.name}" from ${cwd}: ${message}`,
-    );
+  for (const moduleName of moduleNameCandidates) {
+    try {
+      const resolvedPath = requireFromWorkspace.resolve(moduleName);
+      const moduleUrl = pathToFileURL(resolvedPath).href;
+      return await import(moduleUrl);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      resolveErrors.push(`${moduleName}: ${message}`);
+    }
   }
+
+  throw new Error(
+    `Failed to resolve plugin "${config.name}" from ${cwd}. ` +
+      `Tried: ${moduleNameCandidates.join(", ")}. ` +
+      `Errors: ${resolveErrors.join(" | ")}`,
+  );
 }
 
 export async function loadConfiguredPlugins(

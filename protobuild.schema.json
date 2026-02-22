@@ -17,7 +17,7 @@
     },
     "plugins": {
       "type": "array",
-      "description": "List of installed protobuild plugin modules.",
+      "description": "List of installed protobuild plugin modules. Use unscoped names like \"protobuild-nestjs\".",
       "items": {
         "oneOf": [
           {
@@ -30,7 +30,8 @@
             "properties": {
               "name": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Plugin name without @petdoc scope."
               },
               "options": {
                 "type": "object",

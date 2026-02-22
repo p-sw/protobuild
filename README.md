@@ -82,8 +82,8 @@ export namespace Login {
 
 ```sh
 $ bun add @petdoc/protobuild
-$ bun add protobuild-nestjs
-$ bun add protobuild-zod
+$ bun add @petdoc/protobuild-nestjs
+$ bun add @petdoc/protobuild-zod
 $ bun add zod
 ```
 
@@ -101,7 +101,7 @@ $ bun add zod
 
 - `input`: proto 파일(glob)
 - `clientOutput`: 클라이언트 코드 출력 경로
-- `plugins`: protobuild 플러그인 목록
+- `plugins`: protobuild 플러그인 목록 (`@petdoc/` scope 없이 이름만 입력)
 
 vscode에서 `.protobuild.json` 스키마를 연결하려면:
 
