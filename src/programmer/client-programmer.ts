@@ -86,6 +86,25 @@ function getProtoClientName(protoJsonPath: string): string {
   return toPascalCase(baseName);
 }
 
+function joinControllerPath(
+  controllerPath: string | undefined,
+  routePath: string,
+): string {
+  if (!controllerPath || controllerPath === "/") {
+    return routePath;
+  }
+  const normalizedControllerPath = controllerPath.endsWith("/")
+    ? controllerPath.slice(0, -1)
+    : controllerPath;
+  if (normalizedControllerPath.length === 0) {
+    return routePath;
+  }
+  if (routePath === "/") {
+    return normalizedControllerPath;
+  }
+  return `${normalizedControllerPath}${routePath}`;
+}
+
 export function getProtoClientPath(
   protoJsonPath: string,
   clientOutput: string,
@@ -873,6 +892,7 @@ function createClientReturnTypeAlias(
 function createClientMethodFunction(
   name: string,
   route: IProtoRoute,
+  fullPath: string,
   paramsTypeName: string,
   returnTypeName: string,
 ): ts.FunctionDeclaration {
@@ -880,7 +900,7 @@ function createClientMethodFunction(
   const resolvedParamsId = createIdentifier("resolvedParams");
   const hasRouteParams = Boolean(route.param || route.query || route.body);
   const baseParamsId = hasRouteParams ? paramsId : resolvedParamsId;
-  const pathValue = createStringLiteral(route.path);
+  const pathValue = createStringLiteral(fullPath);
   const paramExpr = route.param
     ? createPropertyAccessExpression(baseParamsId, "param")
     : createIdentifier("undefined");
@@ -1247,6 +1267,7 @@ export function generateProtoClient(
     const functionName = `${clientName}${routeName}`;
     const paramsTypeName = `${clientName}${routeName}Params`;
     const returnTypeName = `${clientName}${routeName}Return`;
+    const fullPath = joinControllerPath(proto.controllerPath, route.path);
 
     routeStatements.push(
       createClientParamsTypeAlias(paramsTypeName, route),
@@ -1254,6 +1275,7 @@ export function generateProtoClient(
       createClientMethodFunction(
         functionName,
         route,
+        fullPath,
         paramsTypeName,
         returnTypeName,
       ),

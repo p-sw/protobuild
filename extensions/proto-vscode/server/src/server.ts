@@ -123,7 +123,7 @@ const routeFieldLabels = new Set([
 ]);
 
 const hoverDocs: Record<string, string> = {
-  controller: "Declare default controller name: `controller AppController;`",
+  controller: "Declare controller and optional path prefix: `controller AppController [/api];`",
   interface: "Declare reusable type block: `interface User { ... }`",
   route: "Declare API route: `route GetUser@get { ... }`",
   path: "Set route path: `path /users/:id;`",

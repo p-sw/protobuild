@@ -131,10 +131,14 @@ vscode에서 `.protobuild.json` 스키마를 연결하려면:
 
 루트에서 사용할 수 있는 선언:
 
-- `controller <Name>;`
+- `controller <Name> [path];` (예: `controller AppController [/api];`)
 - `interface <TypeName> { ... }`
 - `route <RouteName>@<method> { ... }`
 - `/** <text> */` (다음 `interface` 또는 `route` 선언에 설명 부여)
+
+`controller` 경로 prefix를 지정하면:
+- 클라이언트 요청 경로에 prefix가 자동으로 적용됩니다.
+- Nest 출력에는 `<ControllerName>Path` 상수가 export 됩니다.
 
 `route` 블록에서 사용할 수 있는 필드:
 

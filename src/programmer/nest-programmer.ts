@@ -96,6 +96,17 @@ export function getProtoControllerName(protoJsonPath: string): string {
   return `${toPascalCase(baseName)}Controller`;
 }
 
+function createControllerPathExport(proto: IProto): Statement | undefined {
+  if (!proto.controller || !proto.controllerPath) {
+    return undefined;
+  }
+  return createConstDeclaration(
+    `${proto.controller}Path`,
+    createStringLiteral(proto.controllerPath),
+    true,
+  );
+}
+
 function isRefValue(value: ProtoValue): value is { $type: "ref"; ref: string } {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return false;
@@ -777,6 +788,10 @@ export function generateProtoModule(proto: IProto): string {
   if (importStatements.length > 0) {
     sections.push(printStatements(importStatements));
   }
+  const controllerPathExport = createControllerPathExport(proto);
+  if (controllerPathExport) {
+    sections.push(printStatements([controllerPathExport]));
+  }
 
   if (proto.types && Object.keys(proto.types).length > 0) {
     const typeStatements: Statement[] = [];
@@ -856,6 +871,10 @@ export function generateProtoNestModule(proto: IProto): string {
 
   if (imports.length > 0) {
     sections.push(printStatements([createImportDeclaration(imports, "@nestjs/common")]));
+  }
+  const controllerPathExport = createControllerPathExport(proto);
+  if (controllerPathExport) {
+    sections.push(printStatements([controllerPathExport]));
   }
 
   if (proto.types && Object.keys(proto.types).length > 0) {

@@ -123,6 +123,7 @@ export interface IProto {
   routes: Record<string, IProtoRoute>;
   types?: Record<string, ProtoValue>;
   controller?: string;
+  controllerPath?: string;
 }
 
 const scalarTypes = new Set<ProtoScalarType>([
@@ -195,6 +196,7 @@ class Parser {
     const routes: Record<string, IProtoRoute> = {};
     const types: Record<string, ProtoValue> = {};
     let controller: string | undefined;
+    let controllerPath: string | undefined;
     let pendingDeclarationDescription: string | undefined;
 
     while (!this.isAtEnd()) {
@@ -218,7 +220,9 @@ class Parser {
         if (controller) {
           this.error("Duplicate controller declaration.");
         }
-        controller = this.parseController();
+        const parsedController = this.parseController();
+        controller = parsedController.name;
+        controllerPath = parsedController.path;
         continue;
       }
 
@@ -259,15 +263,26 @@ class Parser {
     if (controller) {
       proto.controller = controller;
     }
+    if (controllerPath) {
+      proto.controllerPath = controllerPath;
+    }
     this.validateReferencedTypes(types);
     this.throwIfSemanticErrors();
     return proto;
   }
 
-  private parseController(): string {
+  private parseController(): { name: string; path?: string } {
     const name = this.expectIdentifier("controller name");
+    let controllerPath: string | undefined;
+    if (this.matchSymbol("[")) {
+      controllerPath = this.parsePath();
+      this.expectSymbol("]", "controller path end");
+    }
     this.matchSymbol(";");
-    return name;
+    return {
+      name,
+      path: controllerPath,
+    };
   }
 
   private parseInterface(description?: string): { name: string; value: ProtoValue } {
