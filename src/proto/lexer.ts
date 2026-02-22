@@ -59,8 +59,7 @@ function isPathTerminator(char: string): boolean {
     isWhitespace(char) ||
     char === ";" ||
     char === "}" ||
-    char === ")" ||
-    char === "]"
+    char === ")"
   );
 }
 

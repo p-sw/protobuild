@@ -131,7 +131,7 @@ vscode에서 `.protobuild.json` 스키마를 연결하려면:
 
 루트에서 사용할 수 있는 선언:
 
-- `controller <Name> [path];` (예: `controller AppController [/api];`)
+- `controller <Name>;` 또는 `controller <Name> /path;` (예: `controller AppController /api;`)
 - `interface <TypeName> { ... }`
 - `route <RouteName>@<method> { ... }`
 - `/** <text> */` (다음 `interface` 또는 `route` 선언에 설명 부여)

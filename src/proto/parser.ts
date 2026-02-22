@@ -274,9 +274,12 @@ class Parser {
   private parseController(): { name: string; path?: string } {
     const name = this.expectIdentifier("controller name");
     let controllerPath: string | undefined;
-    if (this.matchSymbol("[")) {
+    const next = this.peek();
+    if (
+      !(next.type === "symbol" && next.value === ";")
+      && next.type !== "eof"
+    ) {
       controllerPath = this.parsePath();
-      this.expectSymbol("]", "controller path end");
     }
     this.matchSymbol(";");
     return {
