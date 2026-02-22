@@ -1,0 +1,60 @@
+## 설정 파일 이름
+
+기본 설정 파일은 프로젝트 루트의 `.protobuild.json`입니다.
+
+```json
+{
+  "input": ["src/**/*.pr"],
+  "clientOutput": "./client",
+  "globalPrefix": "/api/v1",
+  "plugins": ["protobuild-nestjs"]
+}
+```
+
+## 스키마 요약 (`protobuild.schema.json`)
+
+| 키 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- |
+| `input` | `string[]` | 아니오 | Proto 소스 glob 목록 (`minItems: 1`) |
+| `clientOutput` | `string` | 예 | 클라이언트 코드 출력 디렉토리 |
+| `globalPrefix` | `string` | 아니오 | 생성 경로의 전역 prefix, `/`로 시작해야 함 |
+| `plugins` | `(string \| {name, options})[]` | 아니오 | 플러그인 목록 |
+
+## 내부 정규화 규칙
+
+설정 로드시 아래 기본값이 주입됩니다.
+
+- `input` 미지정 시: `['src/**/*.pr']`
+- `plugins` 미지정 시: `[]`
+
+## `plugins` 작성 패턴
+
+### 문자열 배열
+
+```json
+{
+  "plugins": ["protobuild-nestjs", "protobuild-zod"]
+}
+```
+
+### 객체 배열 (`options` 전달)
+
+```json
+{
+  "plugins": [
+    {
+      "name": "protobuild-zod",
+      "options": {
+        "emitDescriptions": true
+      }
+    }
+  ]
+}
+```
+
+## 검증 주의사항
+
+- `clientOutput`는 필수입니다.
+- `globalPrefix`는 `/`로 시작해야 합니다.
+- 정의되지 않은 키(`additionalProperties`)는 허용되지 않습니다.
+- `plugins[].name`은 빈 문자열이면 안 됩니다.

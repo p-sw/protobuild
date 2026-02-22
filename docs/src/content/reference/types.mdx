@@ -1,0 +1,82 @@
+## 기본 타입
+
+지원 스칼라 타입:
+
+- `string`
+- `number`
+- `boolean`
+- `null`
+- `undefined`
+- `object`
+
+## 객체 타입
+
+```pr
+interface User {
+  id string;
+  email? string;
+  profile {
+    nickname string;
+  }
+}
+```
+
+- `?`는 optional 키
+- 중첩 객체 선언 가능
+
+## 배열, 유니온, 인터섹션
+
+```pr
+tags string[];
+status "ok" | "error";
+composed A & B;
+```
+
+## 참조 및 유틸 타입
+
+```pr
+owner User;
+safeUser omit(User, password | email);
+publicUser pick(User, id | nickname);
+memberRole exclude(Role, GuestRole);
+metadata record(string);
+```
+
+지원 유틸 타입:
+
+- `omit(<Type>, key | key | ...)`
+- `pick(<Type>, key | key | ...)`
+- `exclude(<Union>, <Type>)`
+- `record(<Type>)`
+
+## 리터럴 타입
+
+```pr
+state "active";
+retryCount 3;
+visible true;
+```
+
+리터럴은 문자열/숫자/불리언을 지원합니다.
+
+## 필드 메타데이터 제약
+
+필드 뒤에 `{ ... }`로 제약을 붙일 수 있습니다.
+
+```pr
+name string { minLength 2, maxLength 40 };
+age number { min 0, max 120 };
+```
+
+파서 기준 메타데이터 값 타입:
+
+- `string`
+- `number`
+- `boolean`
+
+## 설명 메타데이터
+
+- 선언 설명: `/** ... */`를 `interface`/`route` 앞에 배치
+- 필드 설명: 객체 키 직전에 `/** ... */` 배치
+
+이 정보는 생성 코드 주석/스키마 문서화에 활용할 수 있습니다.

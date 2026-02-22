@@ -1,0 +1,91 @@
+## 1) `.pr` 파일 작성
+
+예시 `src/app.pr`:
+
+```pr
+/** 로그인 성공 토큰 */
+interface loginToken {
+  token string;
+}
+
+/** 이름으로 인사말을 반환 */
+route helloWorld@get {
+  path /hello/:name;
+  param {
+    name string;
+  }
+  query {
+    exclamation? boolean;
+  }
+  returns string;
+}
+
+/** 로그인 요청 */
+route login@post {
+  path /login;
+  body {
+    auth {
+      username string;
+      password string;
+    }
+  }
+  returns loginToken | null;
+}
+```
+
+## 2) 코드 생성 실행
+
+```sh
+bunx protobuild
+```
+
+실행 후 일반적으로 다음이 생성됩니다.
+
+- 서버 플러그인 출력 파일 (예: `*.nest.ts`, `*.zod.ts`)
+- 클라이언트 출력 파일 (예: `client/app.client.ts`)
+- 공통 헬퍼 (`client/_client-helpers.ts`)
+- 클라이언트 인덱스 (`client/index.ts`)
+
+## 3) 클라이언트 코드 사용
+
+생성된 클라이언트 네임스페이스에는 route별 메타데이터가 포함됩니다.
+
+```ts
+import { AppClient } from "./client/app.client";
+
+const path = AppClient.HelloWorld.path;
+const method = AppClient.HelloWorld.method;
+```
+
+- `path`: route 경로 (`globalPrefix`, `controllerPath`가 반영됨)
+- `method`: HTTP 메서드 (`get`, `post` 등)
+
+## 4) 서버 플러그인 출력 사용
+
+`protobuild-nestjs` 사용 시 route 이름 기준 데코레이터 함수와 타입이 생성됩니다.
+
+```ts
+export function HelloWorld(): MethodDecorator {
+  return Get(HelloWorld.path);
+}
+
+export namespace HelloWorld {
+  export const path = "/hello/:name";
+  export type Param = { name: string };
+  export type Query = { exclamation?: boolean };
+  export type Return = string;
+}
+```
+
+## 5) 반복 개발 루프
+
+1. `.pr` 스펙 수정
+2. `bunx protobuild` 재실행
+3. 생성 파일 기준으로 서버/클라이언트 코드 컴파일
+4. 타입 에러 및 경로 변경 영향 확인
+
+## 6) 운영 팁
+
+- `.pr` 파일은 API 계약 원본으로 관리하세요.
+- 수동 수정이 필요한 파일에 `overwrite: false`를 사용하는 플러그인을 선택하세요.
+- 플러그인 옵션은 `.protobuild.json`의 `plugins[].options`로 전달하세요.

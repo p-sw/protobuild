@@ -8,7 +8,10 @@
   "scripts": {
     "build:core": "tsc",
     "build": "bun run build:core",
-    "protobuild": "bun dist/index.js"
+    "protobuild": "bun dist/index.js",
+    "docs:dev": "bun run --cwd docs dev",
+    "docs:build": "bun run --cwd docs build",
+    "docs:preview": "bun run --cwd docs preview"
   },
   "bin": {
     "protobuild": "./dist/index.js"

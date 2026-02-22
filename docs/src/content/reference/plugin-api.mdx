@@ -1,0 +1,92 @@
+## 플러그인 개요
+
+ProtoBuild 플러그인은 서버 코드 생성과 언어 서버 메타데이터 확장을 제공합니다.
+
+핵심 타입은 `src/plugin/types.ts`에 정의되어 있습니다.
+
+## 최소 플러그인 형태
+
+```ts
+import { defineProtobuildPlugin } from "@petdoc/protobuild/plugin";
+
+export default defineProtobuildPlugin({
+  name: "protobuild-example",
+  server: {
+    generate(context) {
+      return {
+        path: "generated/example.ts",
+        content: "export const ok = true;\\n",
+      };
+    },
+  },
+});
+```
+
+## 주요 인터페이스
+
+### `GeneratedFile`
+
+```ts
+interface GeneratedFile {
+  path: string;
+  content: string;
+  overwrite?: boolean;
+}
+```
+
+- `overwrite: false`이면 기존 파일이 있을 때 쓰기를 건너뜁니다.
+
+### `ServerPluginContext`
+
+```ts
+interface ServerPluginContext {
+  cwd: string;
+  config: IConfig;
+  proto: IProto;
+  protoPath: string;
+  options?: Record<string, unknown>;
+}
+```
+
+### `ServerPluginFinalizeContext`
+
+```ts
+interface ServerPluginFinalizeContext {
+  cwd: string;
+  config: IConfig;
+  protoPaths: string[];
+  options?: Record<string, unknown>;
+}
+```
+
+## 서버 훅
+
+`ServerPluginContribution`은 두 훅을 제공합니다.
+
+- `generate(context)`: `.pr` 파일 단위 실행
+- `finalize(context)`: 모든 파일 처리 후 1회 실행
+
+각 훅은 아래 반환을 지원합니다.
+
+- `void`
+- `GeneratedFile`
+- `GeneratedFile[]`
+- 위 타입의 `Promise`
+
+## languageServer 확장
+
+`languageServer.metadataKeywords`를 통해 메타데이터 키워드 힌트를 확장할 수 있습니다.
+
+```ts
+languageServer: {
+  metadataKeywords: [
+    { label: "min", detail: "number minimum" },
+  ],
+}
+```
+
+## 로딩 규칙
+
+- 설정 파일의 플러그인 이름은 보통 unscoped 형태 (`protobuild-zod`)
+- 로더에서 모듈을 찾아 플러그인 객체 혹은 팩토리를 해석
+- 팩토리 형태는 `options`를 전달받아 동적 구성 가능

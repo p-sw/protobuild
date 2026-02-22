@@ -1,0 +1,53 @@
+## CLI 개요
+
+ProtoBuild CLI 엔트리포인트는 `build` 명령입니다.
+
+- 기본 명령: `build` (생략 가능)
+- 설명: Proto 소스를 TypeScript 코드로 변환
+
+```sh
+protobuild build
+protobuild
+```
+
+## 옵션
+
+### `-c, --config <path>`
+
+설정 파일 경로를 지정합니다.
+
+- 기본값: `<cwd>/.protobuild.json`
+
+```sh
+protobuild --config ./config/.protobuild.json
+```
+
+## 실행 흐름
+
+1. 설정 파일 로드 및 스키마 검증
+2. `input` glob으로 `.pr` 목록 수집
+3. 플러그인 로드
+4. 각 `.pr` 파일 파싱
+5. 서버 플러그인 `generate` 결과 쓰기
+6. 클라이언트 파일 쓰기
+7. 서버 플러그인 `finalize` 결과 쓰기
+8. 클라이언트 헬퍼/인덱스 쓰기
+
+## 로그/경고 동작
+
+CLI는 표준 출력으로 파일 생성 로그를 남깁니다.
+
+- 생성 성공: `Wrote <path>`
+- `overwrite: false` + 기존 파일 존재: `Skipped <path>`
+- 입력 파일 없음: `No proto files matched the config input.`
+- 서버 플러그인 없음: `No server plugin configured. Server files will not be generated.`
+
+## 반환/실패 기준
+
+다음 상황에서는 예외로 종료됩니다.
+
+- 설정 파일 없음
+- 설정 JSON 파싱 실패
+- 설정 스키마 검증 실패
+- `.pr` 파싱 실패
+- 플러그인 로딩 실패
