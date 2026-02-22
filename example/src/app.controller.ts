@@ -1,5 +1,5 @@
 import { Controller } from "@nestjs/common";
-import { HelloWorld, Login } from "./app.proto";
+import { HelloWorld, Login } from "./app.nest";
 
 @Controller()
 export class AppController {
