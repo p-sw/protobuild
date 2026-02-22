@@ -20,7 +20,7 @@ export type loginError = {
 };
 
 
-export type AppControllerHelloWorldParams = {
+export type AppHelloWorldParams = {
     param: {
         /** User name from path */
         name: string;
@@ -33,12 +33,12 @@ export type AppControllerHelloWorldParams = {
     fetch?: typeof fetch;
     init?: RequestInit;
 };
-export type AppControllerHelloWorldReturn = {
+export type AppHelloWorldReturn = {
     statusCode: SuccessStatusCode;
     body: string;
 };
 /** Greets user by path name */
-async function AppControllerHelloWorld(params: AppControllerHelloWorldParams): Promise<AppControllerHelloWorldReturn> {
+async function AppHelloWorld(params: AppHelloWorldParams): Promise<AppHelloWorldReturn> {
     const path = buildPath("/hello/:name", params.param);
     const url = buildUrl(params.baseUrl, path, params.query);
     const fetcher = params.fetch ?? fetch;
@@ -56,7 +56,7 @@ async function AppControllerHelloWorld(params: AppControllerHelloWorldParams): P
     }
     throw new Error(`Unexpected response status code: ${response.status}`);
 }
-export type AppControllerLoginParams = {
+export type AppLoginParams = {
     body: {
         /** Authentication payload */
         auth: {
@@ -70,7 +70,7 @@ export type AppControllerLoginParams = {
     fetch?: typeof fetch;
     init?: RequestInit;
 };
-export type AppControllerLoginReturn = {
+export type AppLoginReturn = {
     statusCode: Exclude<SuccessStatusCode, 403>;
     body: Omit<loginToken, "password"> | null;
 } | {
@@ -78,7 +78,7 @@ export type AppControllerLoginReturn = {
     body: loginError;
 };
 /** Performs login and returns a token */
-async function AppControllerLogin(params: AppControllerLoginParams): Promise<AppControllerLoginReturn> {
+async function AppLogin(params: AppLoginParams): Promise<AppLoginReturn> {
     const path = buildPath("/login", undefined);
     const url = buildUrl(params.baseUrl, path, undefined);
     const fetcher = params.fetch ?? fetch;
@@ -111,7 +111,7 @@ async function AppControllerLogin(params: AppControllerLoginParams): Promise<App
 }
 
 
-export const AppController = {
-    HelloWorld: AppControllerHelloWorld,
-    Login: AppControllerLogin
+export const App = {
+    HelloWorld: AppHelloWorld,
+    Login: AppLogin
 };

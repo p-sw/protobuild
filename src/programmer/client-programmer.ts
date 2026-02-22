@@ -81,9 +81,9 @@ function getProtoBaseName(protoJsonPath: string): string {
   return base;
 }
 
-function getProtoControllerName(protoJsonPath: string): string {
+function getProtoClientName(protoJsonPath: string): string {
   const baseName = getProtoBaseName(protoJsonPath);
-  return `${toPascalCase(baseName)}Controller`;
+  return toPascalCase(baseName);
 }
 
 export function getProtoClientPath(
@@ -1182,8 +1182,8 @@ function createClientMethodFunction(
   );
 }
 
-function createControllerStatement(
-  controllerName: string,
+function createClientStatement(
+  clientName: string,
   routes: Array<{ routeName: string; functionName: string }>,
 ): ts.VariableStatement {
   const controllerProperties = routes.map((route) =>
@@ -1198,7 +1198,7 @@ function createControllerStatement(
     ts.factory.createVariableDeclarationList(
       [
         ts.factory.createVariableDeclaration(
-          controllerName,
+          clientName,
           undefined,
           undefined,
           ts.factory.createObjectLiteralExpression(controllerProperties, true),
@@ -1214,7 +1214,7 @@ export function generateProtoClient(
   protoJsonPath: string,
 ): string {
   const sections: string[] = [];
-  const controllerName = getProtoControllerName(protoJsonPath);
+  const clientName = getProtoClientName(protoJsonPath);
   const routeEntries = Object.entries(proto.routes);
 
   if (routeEntries.length > 0) {
@@ -1244,9 +1244,9 @@ export function generateProtoClient(
 
   routeEntries.forEach(([routeKey, route], index) => {
     const routeName = getPascalRouteName(routeKey, index + 1);
-    const functionName = `${controllerName}${routeName}`;
-    const paramsTypeName = `${controllerName}${routeName}Params`;
-    const returnTypeName = `${controllerName}${routeName}Return`;
+    const functionName = `${clientName}${routeName}`;
+    const paramsTypeName = `${clientName}${routeName}Params`;
+    const returnTypeName = `${clientName}${routeName}Return`;
 
     routeStatements.push(
       createClientParamsTypeAlias(paramsTypeName, route),
@@ -1267,7 +1267,7 @@ export function generateProtoClient(
   }
 
   sections.push(
-    printStatements([createControllerStatement(controllerName, packageRoutes)]),
+    printStatements([createClientStatement(clientName, packageRoutes)]),
   );
 
   return warning + sections.filter(Boolean).join("\n\n");
@@ -1308,22 +1308,22 @@ function getClientImportPath(baseName: string): string {
 export function generateProtoClientIndex(protoJsonPaths: string[]): string {
   const sections: string[] = [];
   const statements: Statement[] = [];
-  const controllerNames: string[] = [];
+  const clientNames: string[] = [];
 
   protoJsonPaths.forEach((protoPath) => {
     const baseName = getProtoBaseName(protoPath);
-    const controllerName = getProtoControllerName(protoPath);
+    const clientName = getProtoClientName(protoPath);
     const importPath = getClientImportPath(baseName);
 
-    statements.push(createImportDeclaration([controllerName], importPath));
-    controllerNames.push(controllerName);
+    statements.push(createImportDeclaration([clientName], importPath));
+    clientNames.push(clientName);
   });
 
   if (statements.length > 0) {
     sections.push(printStatements(statements));
   }
 
-  const clientPackageProperties = controllerNames.map((name) =>
+  const clientPackageProperties = clientNames.map((name) =>
     ts.factory.createShorthandPropertyAssignment(name),
   );
   const clientPackageStatement = ts.factory.createVariableStatement(
@@ -1343,7 +1343,12 @@ export function generateProtoClientIndex(protoJsonPaths: string[]): string {
       ts.NodeFlags.Const,
     ),
   );
-  sections.push(printStatements([clientPackageStatement]));
+  const defaultExportStatement = ts.factory.createExportAssignment(
+    undefined,
+    false,
+    createIdentifier("ClientPackage"),
+  );
+  sections.push(printStatements([clientPackageStatement, defaultExportStatement]));
 
   return warning + sections.filter(Boolean).join("\n\n");
 }
