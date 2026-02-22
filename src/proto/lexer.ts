@@ -2,6 +2,7 @@ export type TokenType =
   | "identifier"
   | "number"
   | "string"
+  | "doc"
   | "path"
   | "symbol"
   | "eof";
@@ -62,6 +63,27 @@ function isPathTerminator(char: string): boolean {
   );
 }
 
+function normalizeDocComment(raw: string): string {
+  const lines = raw
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/^\s*\* ?/, "")
+        .replace(/^\s+/g, "")
+        .replace(/\s+$/g, ""),
+    );
+
+  while (lines.length > 0 && (lines[0] ?? "").trim().length === 0) {
+    lines.shift();
+  }
+  while (lines.length > 0 && (lines[lines.length - 1] ?? "").trim().length === 0) {
+    lines.pop();
+  }
+
+  return lines.join("\n");
+}
+
 export function lexProto(source: string): Token[] {
   const tokens: Token[] = [];
   const length = source.length;
@@ -116,10 +138,16 @@ export function lexProto(source: string): Token[] {
         continue;
       }
       if (next === "*") {
+        const startIndex = index;
         const startLine = line;
         const startColumn = column;
+        const isDocComment = source[index + 2] === "*";
         advance();
         advance();
+        if (isDocComment) {
+          advance();
+        }
+        let value = "";
         let closed = false;
         while (index < length) {
           if (source[index] === "*" && source[index + 1] === "/") {
@@ -128,11 +156,21 @@ export function lexProto(source: string): Token[] {
             closed = true;
             break;
           }
+          value += source[index]!;
           advance();
         }
         if (!closed) {
           throw new Error(
             `Unterminated block comment at ${startLine}:${startColumn}.`,
+          );
+        }
+        if (isDocComment) {
+          pushToken(
+            "doc",
+            normalizeDocComment(value),
+            startIndex,
+            startLine,
+            startColumn,
           );
         }
         continue;

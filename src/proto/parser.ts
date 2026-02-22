@@ -202,20 +202,18 @@ class Parser {
         continue;
       }
 
-      const declarationDescription = this.matchDescriptionDeclaration(
-        "declaration description",
-      );
+      const declarationDescription = this.matchDocComment();
       if (declarationDescription !== undefined) {
-        if (pendingDeclarationDescription !== undefined) {
-          this.error("Duplicate description declaration.");
-        }
-        pendingDeclarationDescription = declarationDescription;
+        pendingDeclarationDescription = this.mergeDescriptions(
+          pendingDeclarationDescription,
+          declarationDescription,
+        );
         continue;
       }
 
       if (this.matchKeyword("controller")) {
         if (pendingDeclarationDescription !== undefined) {
-          this.error("Description can only be applied to interface or route.");
+          this.error("Doc comment can only be applied to interface or route.");
         }
         if (controller) {
           this.error("Duplicate controller declaration.");
@@ -245,13 +243,13 @@ class Parser {
       }
 
       if (pendingDeclarationDescription !== undefined) {
-        this.error("Description must be followed by an interface or route declaration.");
+        this.error("Doc comment must be followed by an interface or route declaration.");
       }
       this.error("Unexpected token.");
     }
 
     if (pendingDeclarationDescription !== undefined) {
-      this.error("Description must be followed by an interface or route declaration.");
+      this.error("Doc comment must be followed by an interface or route declaration.");
     }
 
     const proto: IProto = { routes };
@@ -309,12 +307,7 @@ class Parser {
         continue;
       }
 
-      const routeDescription = this.matchDescriptionDeclaration("route description");
-      if (routeDescription !== undefined) {
-        if (route.description !== undefined) {
-          this.error("Duplicate route description declaration.");
-        }
-        route.description = routeDescription;
+      if (this.matchDocComment() !== undefined) {
         continue;
       }
 
@@ -439,32 +432,26 @@ class Parser {
     this.error("Expected a path literal or string.");
   }
 
-  private parseDescription(context: string): string {
+  private matchDocComment(): string | undefined {
     const token = this.peek();
-    if (token.type !== "string") {
-      this.error(`Expected ${context} string.`);
+    if (token.type !== "doc") {
+      return undefined;
     }
     this.advance();
     return token.value;
   }
 
-  private isDescriptionDeclarationStart(): boolean {
-    const token = this.peek();
-    if (token.type !== "identifier" || token.value !== "description") {
-      return false;
+  private mergeDescriptions(
+    existing: string | undefined,
+    incoming: string,
+  ): string {
+    if (!existing || existing.length === 0) {
+      return incoming;
     }
-    const next = this.tokens[this.index + 1] ?? this.tokens[this.tokens.length - 1]!;
-    return next.type === "string";
-  }
-
-  private matchDescriptionDeclaration(context: string): string | undefined {
-    if (!this.isDescriptionDeclarationStart()) {
-      return undefined;
+    if (incoming.length === 0) {
+      return existing;
     }
-    this.advance();
-    const description = this.parseDescription(context);
-    this.matchSymbol(";");
-    return description;
+    return `${existing}\n\n${incoming}`;
   }
 
   private parseObjectType(): ProtoObject {
@@ -480,14 +467,12 @@ class Parser {
         continue;
       }
 
-      const propertyDescription = this.matchDescriptionDeclaration(
-        "property description",
-      );
+      const propertyDescription = this.matchDocComment();
       if (propertyDescription !== undefined) {
-        if (pendingFieldDescription !== undefined) {
-          this.error("Duplicate property description declaration.");
-        }
-        pendingFieldDescription = propertyDescription;
+        pendingFieldDescription = this.mergeDescriptions(
+          pendingFieldDescription,
+          propertyDescription,
+        );
         continue;
       }
 
@@ -530,7 +515,7 @@ class Parser {
     }
 
     if (pendingFieldDescription !== undefined) {
-      this.error("Description must be followed by a property declaration.");
+      this.error("Doc comment must be followed by a property declaration.");
     }
     this.expectSymbol("}", "object type end");
 
@@ -715,14 +700,12 @@ class Parser {
       if (this.matchSymbol(",") || this.matchSymbol(";")) {
         continue;
       }
-      const propertyDescription = this.matchDescriptionDeclaration(
-        "property description",
-      );
+      const propertyDescription = this.matchDocComment();
       if (propertyDescription !== undefined) {
-        if (pendingFieldDescription !== undefined) {
-          this.error("Duplicate property description declaration.");
-        }
-        pendingFieldDescription = propertyDescription;
+        pendingFieldDescription = this.mergeDescriptions(
+          pendingFieldDescription,
+          propertyDescription,
+        );
         continue;
       }
       const nameToken = this.expectIdentifierToken("property name");
@@ -763,7 +746,7 @@ class Parser {
     }
 
     if (pendingFieldDescription !== undefined) {
-      this.error("Description must be followed by a property declaration.");
+      this.error("Doc comment must be followed by a property declaration.");
     }
     this.expectSymbol("}", "object type end");
     if (optionalKeys.length > 0) {

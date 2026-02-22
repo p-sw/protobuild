@@ -29,7 +29,7 @@
       "patterns": [
         {
           "name": "keyword.control.proto",
-          "match": "\\b(route|interface|controller|description|path|param|query|body|return|returns|throws)\\b"
+          "match": "\\b(route|interface|controller|path|param|query|body|return|returns|throws)\\b"
         }
       ]
     },
