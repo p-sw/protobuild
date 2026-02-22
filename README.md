@@ -103,12 +103,14 @@ $ bun add zod
 ```json
 {
   "input": ["src/**/*.pr"],
+  "globalPrefix": "/api/v1",
   "clientOutput": "./client",
   "plugins": ["protobuild-nestjs", "protobuild-zod"]
 }
 ```
 
 - `input`: proto 파일(glob)
+- `globalPrefix`: 생성되는 클라이언트 요청 경로에 공통 prefix를 적용 (예: `/api/v1`)
 - `clientOutput`: 클라이언트 코드 출력 경로
 - `plugins`: protobuild 플러그인 목록 (`@petdoc/` scope 없이 이름만 입력)
 

@@ -1,4 +1,5 @@
 {
   "input": ["src/**/*.pr"],
+  "globalPrefix": "/api/v1",
   "clientOutput": "./client"
 }

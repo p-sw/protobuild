@@ -39,7 +39,7 @@ export type AppHelloWorldReturn = {
 };
 /** Greets user by path name */
 async function AppHelloWorld(params: AppHelloWorldParams): Promise<AppHelloWorldReturn> {
-    const path = buildPath("/hello/:name", params.param);
+    const path = buildPath("/api/v1/hello/:name", params.param);
     const url = buildUrl(params.baseUrl, path, params.query);
     const fetcher = params.fetch ?? fetch;
     const init = {
@@ -79,7 +79,7 @@ export type AppLoginReturn = {
 };
 /** Performs login and returns a token */
 async function AppLogin(params: AppLoginParams): Promise<AppLoginReturn> {
-    const path = buildPath("/login", undefined);
+    const path = buildPath("/api/v1/login", undefined);
     const url = buildUrl(params.baseUrl, path, undefined);
     const fetcher = params.fetch ?? fetch;
     const init = {

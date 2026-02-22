@@ -11,6 +11,7 @@ export interface IConfigPlugin {
 export interface IConfig {
   input: string[];
   clientOutput: string;
+  globalPrefix?: string;
   plugins: IConfigPlugin[];
   configPath: string;
   configDir: string;
@@ -78,6 +79,7 @@ export function loadConfig(
   const config: IConfig = {
     input: normalized.input as string[],
     clientOutput: normalized.clientOutput as string,
+    globalPrefix: normalized.globalPrefix as string | undefined,
     plugins,
     configPath: resolvedConfigPath,
     configDir,

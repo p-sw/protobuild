@@ -15,6 +15,12 @@
       "minLength": 1,
       "description": "Directory where generated client files should be written."
     },
+    "globalPrefix": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^/",
+      "description": "Global API prefix applied to generated client paths, e.g. \"/api/v1\"."
+    },
     "plugins": {
       "type": "array",
       "description": "List of installed protobuild plugin modules. Use unscoped names like \"protobuild-nestjs\".",

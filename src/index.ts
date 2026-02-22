@@ -126,6 +126,7 @@ async function main() {
           proto,
           protoPath,
           config.clientOutput,
+          config.globalPrefix,
         );
         console.log(`[protobuild] Wrote ${clientPath}`);
       }

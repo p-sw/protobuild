@@ -86,23 +86,32 @@ function getProtoClientName(protoJsonPath: string): string {
   return toPascalCase(baseName);
 }
 
-function joinControllerPath(
+function normalizePrefix(prefix: string | undefined): string {
+  if (!prefix || prefix === "/") {
+    return "";
+  }
+  const withLeadingSlash = prefix.startsWith("/") ? prefix : `/${prefix}`;
+  return withLeadingSlash.endsWith("/")
+    ? withLeadingSlash.slice(0, -1)
+    : withLeadingSlash;
+}
+
+function joinRoutePath(
+  globalPrefix: string | undefined,
   controllerPath: string | undefined,
   routePath: string,
 ): string {
-  if (!controllerPath || controllerPath === "/") {
-    return routePath;
-  }
-  const normalizedControllerPath = controllerPath.endsWith("/")
-    ? controllerPath.slice(0, -1)
-    : controllerPath;
-  if (normalizedControllerPath.length === 0) {
+  const normalizedGlobalPrefix = normalizePrefix(globalPrefix);
+  const normalizedControllerPath = normalizePrefix(controllerPath);
+
+  const combinedPrefix = `${normalizedGlobalPrefix}${normalizedControllerPath}`;
+  if (combinedPrefix.length === 0) {
     return routePath;
   }
   if (routePath === "/") {
-    return normalizedControllerPath;
+    return combinedPrefix;
   }
-  return `${normalizedControllerPath}${routePath}`;
+  return `${combinedPrefix}${routePath}`;
 }
 
 export function getProtoClientPath(
@@ -1232,6 +1241,7 @@ function createClientStatement(
 export function generateProtoClient(
   proto: IProto,
   protoJsonPath: string,
+  globalPrefix?: string,
 ): string {
   const sections: string[] = [];
   const clientName = getProtoClientName(protoJsonPath);
@@ -1267,7 +1277,7 @@ export function generateProtoClient(
     const functionName = `${clientName}${routeName}`;
     const paramsTypeName = `${clientName}${routeName}Params`;
     const returnTypeName = `${clientName}${routeName}Return`;
-    const fullPath = joinControllerPath(proto.controllerPath, route.path);
+    const fullPath = joinRoutePath(globalPrefix, proto.controllerPath, route.path);
 
     routeStatements.push(
       createClientParamsTypeAlias(paramsTypeName, route),
@@ -1299,10 +1309,11 @@ export function writeProtoClient(
   proto: IProto,
   protoJsonPath: string,
   clientOutput: string,
+  globalPrefix?: string,
 ): string {
   const outputPath = getProtoClientPath(protoJsonPath, clientOutput);
   mkdirSync(path.dirname(outputPath), { recursive: true });
-  const content = generateProtoClient(proto, protoJsonPath);
+  const content = generateProtoClient(proto, protoJsonPath, globalPrefix);
   writeFileSync(outputPath, content, "utf8");
   return outputPath;
 }
