@@ -1,0 +1,84 @@
+## 언제 쓰나
+
+`controller`는 `.pr` 파일 단위의 컨트롤러 이름과 공통 경로 prefix를 정의할 때 사용합니다.
+
+- NestJS 플러그인에서 컨트롤러 클래스를 구분하고 싶을 때
+- 같은 파일의 route들에 공통 URL prefix를 주고 싶을 때
+- 클라이언트 메타데이터의 최종 path를 예측 가능하게 유지하고 싶을 때
+
+경로 prefix는 선택이며, 이름만 선언해도 됩니다.
+
+## 기본 문법
+
+```pr
+controller AppController;
+```
+
+```pr
+controller AppController /users;
+```
+
+핵심 규칙:
+
+- `controller` 선언은 파일당 최대 1개
+- `/users` 같은 경로 prefix는 선택
+- 선언한 prefix는 route 최종 경로 계산에 앞쪽으로 붙음
+- route 최종 경로는 일반적으로 `controllerPrefix + path블록Prefix + route.path`
+- `path @;`를 쓰면 해당 route는 현재 `path` 블록 prefix를 그대로 사용
+
+## 예시
+
+컨트롤러 경로 없이 이름만 쓰는 경우:
+
+```pr
+controller HealthController;
+
+path /health {
+  route ping@get {
+    path @;
+    returns string;
+  }
+}
+```
+
+위 route의 경로는 `/health`입니다.
+
+컨트롤러 경로를 함께 쓰는 경우:
+
+```pr
+controller UserController /v1;
+
+path /users {
+  route getUser@get {
+    path /:id;
+    param { id string; }
+    returns string;
+  }
+
+  route listUsers@get {
+    path @;
+    returns string[];
+  }
+}
+```
+
+이때 경로 계산:
+
+- `getUser`: `/v1/users/:id`
+- `listUsers`: `/v1/users` (`path @;`라서 블록 prefix를 그대로 사용)
+
+실무 팁:
+
+- `globalPrefix`를 쓰는 프로젝트라면 실제 요청 경로는 `globalPrefix`까지 앞에 추가됩니다.
+- 예: `globalPrefix=/api`이고 위 선언이면 `getUser` 최종 경로는 `/api/v1/users/:id`
+
+## 자주 하는 실수
+
+- `controller`를 한 파일에 두 번 선언함
+- `controller` prefix와 `path` 블록 prefix를 중복으로 써서 `/users/users`처럼 경로가 겹침
+- `path @;`를 route 루트(`@`)로 오해함 (`@`는 루트가 아니라 현재 블록 prefix 재사용)
+- 컨트롤러 prefix를 바꿨는데 클라이언트에서 하드코딩한 URL을 같이 수정하지 않음
+
+체크 방법:
+
+- 생성된 클라이언트의 route `path` 메타데이터를 기준으로 실제 경로를 확인하세요.
