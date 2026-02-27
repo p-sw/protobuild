@@ -1,0 +1,99 @@
+## 언제 쓰나
+
+- 여러 route가 같은 URL 접두사(`/user`, `/admin`)를 공유할 때
+- 기능 단위로 URL 계층을 나누고 싶을 때
+- route 자체 경로를 "현재 블록 경로 그대로" 두고 싶을 때 (`path @;`)
+
+## 기본 문법
+
+공통 접두사를 먼저 선언하고, 내부 route에서 상세 경로를 붙입니다.
+
+```pr
+path /prefix {
+  route list@get {
+    path @;
+    returns string[];
+  }
+
+  route detail@get {
+    path /:id;
+    param {
+      id string;
+    }
+    returns string;
+  }
+}
+```
+
+핵심 규칙:
+
+- `path /prefix { ... }`: 블록 내부 route에 `/prefix`를 공통으로 붙입니다.
+- 중첩 `path` 블록: 바깥 경로 + 안쪽 경로를 순서대로 결합합니다.
+- `path @;`: route에서 추가 세그먼트를 붙이지 않고, 현재까지 누적된 경로를 그대로 사용합니다.
+
+중첩 형태는 아래처럼 쓸 수 있습니다.
+
+```pr
+path /api {
+  path /v1 {
+    route ping@get {
+      path /ping;
+      returns string;
+    }
+  }
+}
+```
+
+위 route 최종 경로는 `/api/v1/ping`입니다.
+
+## 예시
+
+아래 예시는 최종적으로 `/user`와 `/user/signin` 두 경로를 만듭니다.
+```pr
+path /user {
+  /** GET /user */
+  route profile@get {
+    path @;
+    returns string;
+  }
+
+  path /signin {
+    /** POST /user/signin */
+    route signin@post {
+      path @;
+      body {
+        email string;
+        password string;
+      }
+      returns string;
+    }
+  }
+}
+```
+
+해석:
+
+- `profile@get`은 `path @;` 이므로 `/user`
+- `signin@post`는 바깥 `/user` + 안쪽 `/signin` + `@` 이므로 `/user/signin`
+
+## 자주 하는 실수
+
+- 블록 경로와 route 경로를 중복 작성
+
+```pr
+path /user {
+  route signin@post {
+    path /user/signin; // 잘못된 중복
+  }
+}
+```
+
+`/user/user/signin`처럼 의도와 다르게 합쳐질 수 있으니, route에서는 `/signin` 또는 `@`만 사용하세요.
+
+- `@`를 아무 곳에나 붙이는 실수
+
+`@`는 `path @;` 형태로만 사용합니다. `path /@;` 같은 형태는 의미가 다릅니다.
+
+- 중첩 블록에서 현재 기준 경로를 놓치는 실수
+
+중첩이 깊어질수록 "지금까지 누적된 prefix"를 먼저 계산하고, 그 뒤 route `path`를 더하는 습관이 안전합니다.
