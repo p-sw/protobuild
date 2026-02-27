@@ -1,0 +1,89 @@
+## 언제 쓰나
+`route`는 HTTP API 엔드포인트 계약을 선언할 때 사용합니다.
+- 요청 메서드와 경로를 명확히 고정하고 싶을 때
+- `param`/`query`/`body`/`returns`를 타입으로 분리하고 싶을 때
+- 서버/클라이언트 코드를 같은 `.pr` 스펙에서 생성하고 싶을 때
+
+`interface`가 데이터 구조라면, `route`는 호출 규칙입니다.
+
+## 기본 문법
+선언은 `name@method` 형태를 사용합니다.
+```pr
+route <name>@<method> {
+  path /...;                      // 필수
+  param { ... }                   // 선택
+  query { ... }                   // 선택
+  body { ... }                    // 선택 (post/put/patch만)
+  returns <Type>;                 // 선택
+  throws <status> <Type>, ...;    // 선택
+}
+```
+
+지원 메서드: `get`, `post`, `put`, `delete`, `patch`, `head`, `options`
+
+핵심 규칙:
+- `path`는 route마다 반드시 1번 필요합니다.
+- `path @;`는 현재 `path` 블록 prefix를 그대로 사용합니다.
+- 같은 route 안에서 필드 중복 선언은 에러입니다.
+
+## 예시
+```pr
+interface User {
+  id string;
+  name string;
+}
+
+path /users {
+  route getUser@get {
+    path /:id;
+    param { id string; }
+    query { detail? boolean; }
+    returns User;
+    throws 404 string;
+  }
+}
+```
+
+```pr
+path /auth {
+  route login@post {
+    path @;
+    body {
+      username string;
+      password string;
+    }
+    returns string;
+  }
+}
+```
+
+`body`는 `post`/`put`/`patch`에서만 허용됩니다.
+
+## 자주 하는 실수
+1. `@method` 누락
+
+```pr
+route login {
+  path /login;
+}
+```
+`route login@post { ... }`처럼 메서드를 반드시 붙이세요.
+
+2. `path` 누락
+
+```pr
+route me@get {
+  returns string;
+}
+```
+`path /me;` 또는 `path @;`를 반드시 추가해야 합니다.
+
+3. `get`에 `body` 사용
+
+```pr
+route search@get {
+  path /search;
+  body { keyword string; }
+}
+```
+조회는 `query`를 사용하고, `body`는 `post`/`put`/`patch`에만 두세요.
