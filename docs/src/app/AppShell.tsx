@@ -67,7 +67,7 @@ function AppShell() {
             initial={reducedMotion ? undefined : { opacity: 0 }}
             animate={reducedMotion ? undefined : { opacity: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0 }}
-            className="fixed inset-0 z-20 bg-zinc-950/90 p-6 md:hidden"
+            className="fixed inset-0 z-20 overflow-y-auto bg-zinc-950/90 p-6 md:hidden"
           >
             <div className="mt-16 rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
               <DocsSidebar onNavigate={() => setIsMobileNavOpen(false)} />
