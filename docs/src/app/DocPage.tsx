@@ -21,11 +21,13 @@ function DocPage({ slug }: DocPageProps) {
   const Component = entry.component as ComponentType<{
     components?: Record<string, unknown>;
   }>;
+  const badgeLabel = entry.category
+    ?? (entry.section === "tutorials" ? "튜토리얼" : "레퍼런스");
 
   return (
     <article className="mx-auto max-w-4xl">
       <header className="mb-8 space-y-3">
-        <Badge>{entry.section === "tutorials" ? "튜토리얼" : "레퍼런스"}</Badge>
+        <Badge>{badgeLabel}</Badge>
         <h1 className="text-3xl font-semibold tracking-tight text-zinc-50">
           {entry.title}
         </h1>

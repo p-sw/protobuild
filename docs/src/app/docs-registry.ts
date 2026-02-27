@@ -1,5 +1,11 @@
 import type { ComponentType } from "react";
 import TutorialInstallation from "../content/tutorial-installation.mdx";
+import TutorialProtoGrammarController from "../content/tutorial-proto-grammar-controller.mdx";
+import TutorialProtoGrammarDocComment from "../content/tutorial-proto-grammar-doc-comment.mdx";
+import TutorialProtoGrammarInterface from "../content/tutorial-proto-grammar-interface.mdx";
+import TutorialProtoGrammarPath from "../content/tutorial-proto-grammar-path.mdx";
+import TutorialProtoGrammarRoute from "../content/tutorial-proto-grammar-route.mdx";
+import TutorialProtoGrammarThrows from "../content/tutorial-proto-grammar-throws.mdx";
 import TutorialUsage from "../content/tutorial-usage.mdx";
 import ReferenceCli from "../content/reference/cli.mdx";
 import ReferenceConfig from "../content/reference/config.mdx";
@@ -16,6 +22,7 @@ export interface DocsEntry {
   title: string;
   description: string;
   section: DocsSection;
+  category?: string;
   order: number;
   component: ComponentType<Record<string, unknown>>;
 }
@@ -38,6 +45,66 @@ export const docsEntries: DocsEntry[] = [
     section: "tutorials",
     order: 2,
     component: TutorialUsage,
+  },
+  {
+    slug: "tutorial-proto-grammar-controller",
+    route: "tutorials/proto-grammar/controller",
+    title: "controller 문법",
+    description: "controller 선언과 경로 prefix 적용 규칙을 설명합니다.",
+    section: "tutorials",
+    category: "Proto 문법 튜토리얼",
+    order: 3,
+    component: TutorialProtoGrammarController,
+  },
+  {
+    slug: "tutorial-proto-grammar-interface",
+    route: "tutorials/proto-grammar/interface",
+    title: "interface 문법",
+    description: "재사용 타입 선언과 필드 작성 규칙을 다룹니다.",
+    section: "tutorials",
+    category: "Proto 문법 튜토리얼",
+    order: 4,
+    component: TutorialProtoGrammarInterface,
+  },
+  {
+    slug: "tutorial-proto-grammar-route",
+    route: "tutorials/proto-grammar/route",
+    title: "route 문법",
+    description: "route 선언 구조와 method/필수 필드를 정리합니다.",
+    section: "tutorials",
+    category: "Proto 문법 튜토리얼",
+    order: 5,
+    component: TutorialProtoGrammarRoute,
+  },
+  {
+    slug: "tutorial-proto-grammar-path",
+    route: "tutorials/proto-grammar/path",
+    title: "path 문법",
+    description: "route path, path 블록 중첩, path @ 동작을 설명합니다.",
+    section: "tutorials",
+    category: "Proto 문법 튜토리얼",
+    order: 6,
+    component: TutorialProtoGrammarPath,
+  },
+  {
+    slug: "tutorial-proto-grammar-throws",
+    route: "tutorials/proto-grammar/throws",
+    title: "throws 문법",
+    description: "에러 status/type 선언과 다중 throws 패턴을 다룹니다.",
+    section: "tutorials",
+    category: "Proto 문법 튜토리얼",
+    order: 7,
+    component: TutorialProtoGrammarThrows,
+  },
+  {
+    slug: "tutorial-proto-grammar-doc-comment",
+    route: "tutorials/proto-grammar/doc-comment",
+    title: "문서 주석 문법",
+    description: "doc comment 적용 위치와 병합 규칙을 설명합니다.",
+    section: "tutorials",
+    category: "Proto 문법 튜토리얼",
+    order: 8,
+    component: TutorialProtoGrammarDocComment,
   },
   {
     slug: "reference-cli",

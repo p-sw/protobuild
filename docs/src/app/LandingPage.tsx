@@ -19,10 +19,16 @@ const quickLinks = [
     icon: Sparkles,
   },
   {
+    title: "Proto 문법 튜토리얼",
+    description: "controller, route, path, throws 등 문법을 항목별로 학습",
+    to: "/tutorials/proto-grammar/controller",
+    icon: FileCode2,
+  },
+  {
     title: "상세 레퍼런스",
     description: "CLI, 설정, 문법, 타입, 플러그인 API까지 전체 사양",
     to: "/reference/cli",
-    icon: FileCode2,
+    icon: BookOpenText,
   },
 ];
 
@@ -66,7 +72,7 @@ function LandingPage() {
         initial={reducedMotion ? undefined : { opacity: 0, y: 16 }}
         animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
         transition={{ delay: 0.1, duration: 0.4, ease: "easeOut" }}
-        className="grid gap-4 md:grid-cols-3"
+        className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"
       >
         {quickLinks.map((item, index) => {
           const Icon = item.icon;

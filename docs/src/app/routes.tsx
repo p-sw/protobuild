@@ -21,6 +21,34 @@ export const router = createBrowserRouter([
         element: <DocPage slug="tutorial-usage" />,
       },
       {
+        path: "tutorials/proto-grammar",
+        element: <Navigate to="/tutorials/proto-grammar/controller" replace />,
+      },
+      {
+        path: "tutorials/proto-grammar/controller",
+        element: <DocPage slug="tutorial-proto-grammar-controller" />,
+      },
+      {
+        path: "tutorials/proto-grammar/interface",
+        element: <DocPage slug="tutorial-proto-grammar-interface" />,
+      },
+      {
+        path: "tutorials/proto-grammar/route",
+        element: <DocPage slug="tutorial-proto-grammar-route" />,
+      },
+      {
+        path: "tutorials/proto-grammar/path",
+        element: <DocPage slug="tutorial-proto-grammar-path" />,
+      },
+      {
+        path: "tutorials/proto-grammar/throws",
+        element: <DocPage slug="tutorial-proto-grammar-throws" />,
+      },
+      {
+        path: "tutorials/proto-grammar/doc-comment",
+        element: <DocPage slug="tutorial-proto-grammar-doc-comment" />,
+      },
+      {
         path: "reference",
         element: <Navigate to="/reference/cli" replace />,
       },
