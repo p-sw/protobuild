@@ -237,12 +237,20 @@ class Parser {
       }
 
       if (this.matchKeyword("route")) {
-        const { name, route } = this.parseRoute(pendingDeclarationDescription);
+        const { name, route } = this.parseRoute(pendingDeclarationDescription, "");
         if (routes[name]) {
           this.error(`Duplicate route name "${name}".`);
         }
         routes[name] = route;
         pendingDeclarationDescription = undefined;
+        continue;
+      }
+
+      if (this.matchKeyword("path")) {
+        if (pendingDeclarationDescription !== undefined) {
+          this.error("Doc comment can only be applied to interface or route.");
+        }
+        this.parsePathBlock("", routes);
         continue;
       }
 
@@ -299,7 +307,66 @@ class Parser {
     return { name, value };
   }
 
-  private parseRoute(description?: string): { name: string; route: IProtoRoute } {
+  private parsePathBlock(
+    basePathPrefix: string,
+    routes: Record<string, IProtoRoute>,
+  ): void {
+    const declaredPathPrefix = this.parsePath();
+    const pathPrefix = this.joinPathPrefix(basePathPrefix, declaredPathPrefix);
+    let pendingRouteDescription: string | undefined;
+
+    this.expectSymbol("{", "path block start");
+
+    while (!this.checkSymbol("}")) {
+      if (this.matchSymbol(";") || this.matchSymbol(",")) {
+        continue;
+      }
+
+      const declarationDescription = this.matchDocComment();
+      if (declarationDescription !== undefined) {
+        pendingRouteDescription = this.mergeDescriptions(
+          pendingRouteDescription,
+          declarationDescription,
+        );
+        continue;
+      }
+
+      if (this.matchKeyword("route")) {
+        const { name, route } = this.parseRoute(pendingRouteDescription, pathPrefix);
+        if (routes[name]) {
+          this.error(`Duplicate route name "${name}".`);
+        }
+        routes[name] = route;
+        pendingRouteDescription = undefined;
+        continue;
+      }
+
+      if (this.matchKeyword("path")) {
+        if (pendingRouteDescription !== undefined) {
+          this.error("Doc comment must be followed by a route declaration.");
+        }
+        this.parsePathBlock(pathPrefix, routes);
+        continue;
+      }
+
+      if (pendingRouteDescription !== undefined) {
+        this.error("Doc comment must be followed by a route declaration.");
+      }
+      this.error("Unexpected token in path block.");
+    }
+
+    if (pendingRouteDescription !== undefined) {
+      this.error("Doc comment must be followed by a route declaration.");
+    }
+
+    this.expectSymbol("}", "path block end");
+    this.matchSymbol(";");
+  }
+
+  private parseRoute(
+    description?: string,
+    pathPrefix: string = "",
+  ): { name: string; route: IProtoRoute } {
     const nameToken = this.expectIdentifierToken("route name");
     const name = this.assertStrictIdentifier(nameToken, "route name");
     this.expectSymbol("@", "route method separator");
@@ -333,7 +400,7 @@ class Parser {
         if (route.path) {
           this.error("Duplicate path declaration.");
         }
-        route.path = this.parsePath();
+        route.path = this.parseRoutePath(pathPrefix);
         this.matchSymbol(";");
         continue;
       }
@@ -403,6 +470,41 @@ class Parser {
     }
 
     return { name, route };
+  }
+
+  private parseRoutePath(pathPrefix: string): string {
+    if (this.matchSymbol("@")) {
+      if (!pathPrefix) {
+        this.error('Path marker "@" can only be used inside a path block.');
+      }
+      return pathPrefix;
+    }
+
+    const routePath = this.parsePath();
+    return this.joinPathPrefix(pathPrefix, routePath);
+  }
+
+  private joinPathPrefix(basePathPrefix: string, routePath: string): string {
+    if (!basePathPrefix) {
+      return routePath;
+    }
+
+    const normalizedBasePathPrefix = this.normalizePathPrefix(basePathPrefix);
+    if (routePath === "/") {
+      return normalizedBasePathPrefix;
+    }
+    if (normalizedBasePathPrefix === "/") {
+      return routePath;
+    }
+
+    return `${normalizedBasePathPrefix}${routePath}`;
+  }
+
+  private normalizePathPrefix(pathPrefix: string): string {
+    if (pathPrefix === "/") {
+      return pathPrefix;
+    }
+    return pathPrefix.replace(/\/+$/g, "");
   }
 
   private parseThrows(): ProtoThrow[] {

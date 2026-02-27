@@ -126,7 +126,7 @@ const hoverDocs: Record<string, string> = {
   controller: "Declare controller and optional path prefix: `controller AppController;` or `controller AppController /api;`",
   interface: "Declare reusable type block: `interface User { ... }`",
   route: "Declare API route: `route GetUser@get { ... }`",
-  path: "Set route path: `path /users/:id;`",
+  path: "Set route path or path block prefix: `path /users/:id;`, `path @;`, `path /users { ... }`",
   param: "Define route params object type.",
   query: "Define querystring object type.",
   body: "Define request body object type.",

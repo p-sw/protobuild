@@ -8,28 +8,32 @@ interface loginToken {
   token string;
 }
 
-/** 이름으로 인사말을 반환 */
-route helloWorld@get {
-  path /hello/:name;
-  param {
-    name string;
+path /hello {
+  /** 이름으로 인사말을 반환 */
+  route helloWorld@get {
+    path /:name;
+    param {
+      name string;
+    }
+    query {
+      exclamation? boolean;
+    }
+    returns string;
   }
-  query {
-    exclamation? boolean;
-  }
-  returns string;
 }
 
-/** 로그인 요청 */
-route login@post {
-  path /login;
-  body {
-    auth {
-      username string;
-      password string;
+path /login {
+  /** 로그인 요청 */
+  route login@post {
+    path @;
+    body {
+      auth {
+        username string;
+        password string;
+      }
     }
+    returns loginToken | null;
   }
-  returns loginToken | null;
 }
 ```
 

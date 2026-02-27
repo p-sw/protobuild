@@ -6,6 +6,7 @@
 - `controller <Name> /path;`
 - `interface <TypeName> { ... }`
 - `route <RouteName>@<method> { ... }`
+- `path /prefix { ... }`
 - 문서 주석: `/** ... */`
 
 ```pr
@@ -16,11 +17,13 @@ interface User {
   id string;
 }
 
-/** 사용자 조회 */
-route getUser@get {
-  path /users/:id;
-  param { id string; }
-  returns User;
+path /users {
+  /** 사용자 조회 */
+  route getUser@get {
+    path /:id;
+    param { id string; }
+    returns User;
+  }
 }
 ```
 
@@ -37,6 +40,7 @@ route getUser@get {
 ```pr
 route <name>@<method> {
   path /...;
+  // or path @;
   param { ... }
   query { ... }
   body { ... }
@@ -52,9 +56,28 @@ route <name>@<method> {
 필드 규칙:
 
 - `path`는 route당 필수
+- `path @;`는 상위 `path` 블록 prefix 그대로 사용
 - `param`, `query`, `body`, `returns`, `throws`는 선택
 - `body`는 `post`, `put`, `patch`에서만 허용
 - 동일 route 내부 필드 중복 선언은 에러
+
+## `path` 블록 규칙
+
+형식:
+
+```pr
+path /prefix {
+  route A@get { path @; ... }
+  route B@post { path /child; ... }
+  path /nested {
+    route C@get { path @; ... }
+  }
+}
+```
+
+- 블록 내부 route의 최종 경로는 `prefix + route.path`로 계산
+- `path @;`는 현재 블록의 prefix를 그대로 최종 경로로 사용
+- 중첩 `path` 블록을 사용할 수 있음
 
 ## `throws` 규칙
 

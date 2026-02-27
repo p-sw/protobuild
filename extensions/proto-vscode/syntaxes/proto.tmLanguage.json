@@ -88,6 +88,10 @@
         {
           "name": "string.unquoted.path.proto",
           "match": "(?<=\\bpath\\s)/[^\\s;}]*(?=[\\s;}]|$)"
+        },
+        {
+          "name": "constant.language.path-current.proto",
+          "match": "(?<=\\bpath\\s)@(?=[\\s;}]|$)"
         }
       ]
     }
