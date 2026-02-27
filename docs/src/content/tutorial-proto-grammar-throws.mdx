@@ -1,0 +1,78 @@
+## 언제 쓰나
+
+`throws`는 route의 실패 응답 계약을 명시할 때 사용합니다.
+
+- 클라이언트가 상태 코드별 에러 타입을 분기해야 할 때
+- 서버/클라이언트 생성 코드에서 실패 케이스 타입 안정성을 맞추고 싶을 때
+- 문서에서 "어떤 실패가 가능한지"를 성공 응답(`returns`)과 분리해 보여주고 싶을 때
+
+성공 응답은 `returns`, 실패 응답은 `throws`로 나누어 선언하는 패턴을 권장합니다.
+
+## 기본 문법
+
+`throws`는 route 내부에서 상태 코드와 타입을 쉼표로 나열합니다.
+
+```pr
+route getUser@get {
+  path /:id;
+  param { id string; }
+  returns User;
+  throws 400 ValidationError, 404 NotFoundError, 500 InternalError;
+}
+```
+
+- 형식: `throws <status> <Type>, <status> <Type>, ...;`
+- 상태 코드는 숫자여야 합니다.
+- 에러 응답은 일반적으로 `4xx`, `5xx` 범위를 기대합니다.
+- `1xx`, `2xx`, `3xx`를 `throws`에 넣는 것은 문법상 가능하더라도 의미적으로는 비권장입니다.
+- 여러 에러 케이스는 하나의 `throws` 선언에 여러 항목으로 작성합니다.
+
+## 예시
+
+```pr
+interface LoginToken { token string; }
+interface AuthError { code string; message string; }
+interface TooManyRequestsError { retryAfterSec number; }
+
+route login@post {
+  path /login;
+  body {
+    username string;
+    password string;
+  }
+  returns LoginToken;
+  throws 401 AuthError, 403 AuthError, 429 TooManyRequestsError;
+}
+```
+
+위 예시는 인증 실패(`401`, `403`)와 호출 제한(`429`)을 분리해 타입으로 표현합니다.
+같은 타입을 여러 상태 코드에 매핑해도 됩니다.
+
+```pr
+interface ValidationError { fields string[]; }
+interface NotFoundError { resource string; }
+interface ConflictError { reason string; }
+
+route updateUser@patch {
+  path /users/:id;
+  param { id string; }
+  body { name string; }
+  returns User;
+  throws 400 ValidationError, 404 NotFoundError, 409 ConflictError, 500 InternalError;
+}
+```
+
+여러 `throws` 항목을 선언하면, 클라이언트는 상태 코드 기준으로 안전하게 에러 바디 타입을 좁혀 처리할 수 있습니다.
+
+## 자주 하는 실수
+
+- `throws`를 두 번 선언하는 경우
+  - route 내부 필드 중복으로 파싱 에러가 납니다. 항목은 한 줄에 모으세요.
+- 항목 구분 쉼표(`,`)를 빼먹는 경우
+  - `throws 400 A 404 B;` 형태는 잘못된 문법입니다.
+- 문자열 상태 코드 사용
+  - `throws "404" NotFoundError;`는 허용되지 않습니다.
+- 성공 코드를 `throws`에 넣는 경우
+  - `200`, `201`은 `returns`로 표현하고 `throws`는 실패 코드 중심(`4xx/5xx`)으로 유지하세요.
+- 선언만 하고 실제 에러 바디를 서버에서 다르게 반환하는 경우
+  - 런타임 응답 구조가 스펙과 어긋나면 생성 타입의 이점이 사라집니다.
