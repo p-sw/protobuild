@@ -15,9 +15,11 @@
     "proto": "protobuild"
   },
   "dependencies": {
-    "@petdoc/protobuild": "file:../",
-    "@petdoc/protobuild-nestjs": "file:../plugins/protobuild-nestjs/",
-    "@petdoc/protobuild-zod": "file:../plugins/protobuild-zod/",
+    "@petdoc/protobuild": "link:@petdoc/protobuild",
+    "@petdoc/protobuild-nestjs": "link:@petdoc/protobuild-nestjs",
+    "@petdoc/protobuild-zod": "link:@petdoc/protobuild-zod",
+    "@petdoc/protobuild-client": "link:@petdoc/protobuild-client",
+    "@petdoc/protobuild-mock": "link:@petdoc/protobuild-mock",
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",
     "@nestjs/platform-express": "^11.0.1",

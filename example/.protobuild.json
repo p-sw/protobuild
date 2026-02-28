@@ -2,5 +2,5 @@
   "input": ["src/**/*.pr"],
   "globalPrefix": "/api/v1",
   "clientOutput": "./client",
-  "plugins": ["protobuild-nestjs", "protobuild-zod"]
+  "plugins": ["protobuild-nestjs", "protobuild-zod", "protobuild-client", "protobuild-mock"]
 }
