@@ -38,6 +38,20 @@ async function writePluginPackage(
   );
 }
 
+async function writePluginFilesWithoutPackageJson(
+  workspaceDir: string,
+  packageName: string,
+  files: Record<string, string>,
+): Promise<void> {
+  const packageDir = path.join(workspaceDir, "node_modules", ...packageName.split("/"));
+  await mkdir(packageDir, { recursive: true });
+  await Promise.all(
+    Object.entries(files).map(([filename, content]) =>
+      writeFile(path.join(packageDir, filename), content),
+    ),
+  );
+}
+
 describe("loadConfiguredPlugins", () => {
   test("loads import entry before require entry when both are present", async () => {
     const workspaceDir = await createWorkspaceDir();
@@ -138,5 +152,123 @@ describe("loadConfiguredPlugins", () => {
         workspaceDir,
       ),
     ).rejects.toThrow(/Invalid plugin export shape|Plugin factory returned an invalid plugin object/);
+  });
+
+  test("falls back to bare package name when scoped candidate is missing", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginPackage(
+      workspaceDir,
+      "bare-plugin",
+      {
+        name: "bare-plugin",
+        type: "module",
+        exports: "./index.js",
+      },
+      {
+        "index.js": 'export default { name: "bare-loaded" };',
+      },
+    );
+
+    const loaded = await loadConfiguredPlugins([{ name: "bare-plugin" }], workspaceDir);
+
+    expect(loaded[0]?.plugin.name).toBe("bare-loaded");
+  });
+
+  test("passes options to createPlugin factory export", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginPackage(
+      workspaceDir,
+      "@petdoc/factory-plugin",
+      {
+        name: "@petdoc/factory-plugin",
+        type: "module",
+        exports: "./index.js",
+      },
+      {
+        "index.js":
+          'export const createPlugin = (options) => ({ name: options?.alias ?? "factory-default" });',
+      },
+    );
+
+    const loaded = await loadConfiguredPlugins(
+      [{ name: "factory-plugin", options: { alias: "factory-loaded" } }],
+      workspaceDir,
+    );
+
+    expect(loaded[0]?.plugin.name).toBe("factory-loaded");
+  });
+
+  test("uses configured plugin name when exported plugin name is empty", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginPackage(
+      workspaceDir,
+      "@petdoc/empty-name-plugin",
+      {
+        name: "@petdoc/empty-name-plugin",
+        type: "module",
+        exports: "./index.js",
+      },
+      {
+        "index.js": 'export default { name: "", client: {} };',
+      },
+    );
+
+    const loaded = await loadConfiguredPlugins(
+      [{ name: "empty-name-plugin" }],
+      workspaceDir,
+    );
+
+    expect(loaded[0]?.plugin.name).toBe("empty-name-plugin");
+  });
+
+  test("falls back to resolved path when esm entry import fails", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginPackage(
+      workspaceDir,
+      "@petdoc/esm-fallback-plugin",
+      {
+        name: "@petdoc/esm-fallback-plugin",
+        main: "./index.js",
+        module: "./missing.mjs",
+      },
+      {
+        "index.js": 'export default { name: "fallback-main-loaded" };',
+      },
+    );
+
+    const loaded = await loadConfiguredPlugins(
+      [{ name: "esm-fallback-plugin" }],
+      workspaceDir,
+    );
+
+    expect(loaded[0]?.plugin.name).toBe("fallback-main-loaded");
+  });
+
+  test("falls back to resolved entry when package root metadata is unavailable", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginFilesWithoutPackageJson(
+      workspaceDir,
+      "@petdoc/no-package-json-plugin",
+      {
+        "index.js": 'export default { name: "no-package-json-loaded" };',
+      },
+    );
+
+    const loaded = await loadConfiguredPlugins(
+      [{ name: "no-package-json-plugin" }],
+      workspaceDir,
+    );
+
+    expect(loaded[0]?.plugin.name).toBe("no-package-json-loaded");
+  });
+
+  test("includes module candidates and resolver messages when plugin cannot be resolved", async () => {
+    const workspaceDir = await createWorkspaceDir();
+
+    await expect(
+      loadConfiguredPlugins([{ name: "totally-missing-plugin" }], workspaceDir),
+    ).rejects.toThrow(
+      /Failed to resolve plugin "totally-missing-plugin".*Tried: @petdoc\/totally-missing-plugin, totally-missing-plugin.*Errors:/s,
+    );
   });
 });
