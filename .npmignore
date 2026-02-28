@@ -9,4 +9,4 @@ extensions
 plugins
 docs
 link.sh
-tests
+test
