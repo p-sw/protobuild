@@ -9,3 +9,6 @@
 
 - If changes affect CLI behavior or language syntax, make it applied to example.
 - If changes affect to user experience, make it applied in web documentation.
+
+- Test with `bun test`. You can use Jest-like API by importing "bun:test".
+- Do not test example. Only test main package, plugins.
