@@ -8,3 +8,5 @@ example
 extensions
 plugins
 docs
+link.sh
+tests
