@@ -43,9 +43,34 @@ export interface ServerPluginContribution {
   ) => MaybePromise<GeneratedFile[] | GeneratedFile | void>;
 }
 
+export interface ClientPluginContext {
+  cwd: string;
+  config: IConfig;
+  proto: IProto;
+  protoPath: string;
+  options?: Record<string, unknown>;
+}
+
+export interface ClientPluginFinalizeContext {
+  cwd: string;
+  config: IConfig;
+  protoPaths: string[];
+  options?: Record<string, unknown>;
+}
+
+export interface ClientPluginContribution {
+  generate?: (
+    context: ClientPluginContext,
+  ) => MaybePromise<GeneratedFile[] | GeneratedFile | void>;
+  finalize?: (
+    context: ClientPluginFinalizeContext,
+  ) => MaybePromise<GeneratedFile[] | GeneratedFile | void>;
+}
+
 export interface ProtobuildPlugin {
   name: string;
   server?: ServerPluginContribution;
+  client?: ClientPluginContribution;
   languageServer?: LanguageServerContribution;
 }
 

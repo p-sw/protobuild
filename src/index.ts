@@ -3,13 +3,12 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Command } from "commander";
 import { loadConfig } from "./config.js";
-import {
-  writeProtoClient,
-  writeProtoClientHelpers,
-  writeProtoClientIndex,
-} from "./programmer/client-programmer.js";
 import { loadConfiguredPlugins } from "./plugin/loader.js";
-import type { GeneratedFile, ServerPluginContribution } from "./plugin/types.js";
+import type {
+  ClientPluginContribution,
+  GeneratedFile,
+  ServerPluginContribution,
+} from "./plugin/types.js";
 import { listProto, readProto } from "./protoloader.js";
 
 const program = new Command();
@@ -57,6 +56,26 @@ async function runServerFinalize(
   return toGeneratedFileList(await server.finalize(context));
 }
 
+async function runClientGenerator(
+  client: ClientPluginContribution,
+  context: Parameters<NonNullable<ClientPluginContribution["generate"]>>[0],
+): Promise<GeneratedFile[]> {
+  if (!client.generate) {
+    return [];
+  }
+  return toGeneratedFileList(await client.generate(context));
+}
+
+async function runClientFinalize(
+  client: ClientPluginContribution,
+  context: Parameters<NonNullable<ClientPluginContribution["finalize"]>>[0],
+): Promise<GeneratedFile[]> {
+  if (!client.finalize) {
+    return [];
+  }
+  return toGeneratedFileList(await client.finalize(context));
+}
+
 async function main() {
   program
     .name("Protobuild")
@@ -81,6 +100,9 @@ async function main() {
       const serverPlugins = loadedPlugins.filter(
         ({ plugin }) => !!plugin.server?.generate || !!plugin.server?.finalize,
       );
+      const clientPlugins = loadedPlugins.filter(
+        ({ plugin }) => !!plugin.client?.generate || !!plugin.client?.finalize,
+      );
 
       if (protoPaths.length === 0) {
         console.warn("[protobuild] No proto files matched the config input.");
@@ -90,6 +112,12 @@ async function main() {
       if (serverPlugins.length === 0) {
         console.warn(
           "[protobuild] No server plugin configured. Server files will not be generated.",
+        );
+      }
+
+      if (clientPlugins.length === 0) {
+        console.warn(
+          "[protobuild] No client plugin configured.",
         );
       }
 
@@ -122,13 +150,29 @@ async function main() {
           }
         }
 
-        const clientPath = writeProtoClient(
-          proto,
-          protoPath,
-          config.clientOutput,
-          config.globalPrefix,
-        );
-        console.log(`[protobuild] Wrote ${clientPath}`);
+        for (const { plugin, config: pluginConfig } of clientPlugins) {
+          const client = plugin.client;
+          if (!client) continue;
+          const files = await runClientGenerator(client, {
+            cwd,
+            config,
+            proto,
+            protoPath,
+            options: pluginConfig.options,
+          });
+          for (const file of files) {
+            const writtenPath = writeGeneratedFile(file, cwd);
+            if (!writtenPath) {
+              console.log(
+                `[protobuild] Skipped ${file.path} (plugin=${plugin.name}, overwrite=false)`,
+              );
+              continue;
+            }
+            console.log(
+              `[protobuild] Wrote ${writtenPath} (plugin=${plugin.name})`,
+            );
+          }
+        }
       }
 
       for (const { plugin, config: pluginConfig } of serverPlugins) {
@@ -156,13 +200,28 @@ async function main() {
         }
       }
 
-      const clientHelpersPath = writeProtoClientHelpers(config.clientOutput);
-      console.log(`[protobuild] Wrote ${clientHelpersPath}`);
-      const clientIndexPath = writeProtoClientIndex(
-        protoPaths,
-        config.clientOutput,
-      );
-      console.log(`[protobuild] Wrote ${clientIndexPath}`);
+      for (const { plugin, config: pluginConfig } of clientPlugins) {
+        const client = plugin.client;
+        if (!client) continue;
+        const files = await runClientFinalize(client, {
+          cwd,
+          config,
+          protoPaths,
+          options: pluginConfig.options,
+        });
+        for (const file of files) {
+          const writtenPath = writeGeneratedFile(file, cwd);
+          if (!writtenPath) {
+            console.log(
+              `[protobuild] Skipped ${file.path} (plugin=${plugin.name}, overwrite=false)`,
+            );
+            continue;
+          }
+          console.log(
+            `[protobuild] Wrote ${writtenPath} (plugin=${plugin.name})`,
+          );
+        }
+      }
     });
 
   await program.parseAsync(process.argv);
