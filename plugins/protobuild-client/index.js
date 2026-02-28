@@ -4,7 +4,7 @@ import {
   generateProtoClientHelpers,
   generateProtoClientIndex,
   getProtoClientPath,
-} from "@petdoc/protobuild/dist/programmer/client-programmer.js";
+} from "./programmer.js";
 
 export default {
   name: "protobuild-client",

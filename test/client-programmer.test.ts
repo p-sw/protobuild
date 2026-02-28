@@ -3,7 +3,7 @@ import {
   generateProtoClient,
   generateProtoClientIndex,
   getProtoClientPath,
-} from "../src/programmer/client-programmer.ts";
+} from "../plugins/protobuild-client/programmer.js";
 import type { IProto } from "../src/proto/parser.ts";
 
 describe("generateProtoClient", () => {
