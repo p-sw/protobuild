@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { IConfigPlugin } from "../config.js";
@@ -60,6 +61,72 @@ function getModuleNameCandidates(pluginName: string): string[] {
   return [`${PETDOC_SCOPE}/${pluginName}`, pluginName];
 }
 
+function resolvePackageRoot(resolvedPath: string): string | null {
+  const marker = `${path.sep}node_modules${path.sep}`;
+  const markerIndex = resolvedPath.lastIndexOf(marker);
+  if (markerIndex < 0) {
+    return null;
+  }
+
+  const packagePath = resolvedPath.slice(markerIndex + marker.length);
+  const segments = packagePath.split(path.sep);
+  if (segments.length === 0) {
+    return null;
+  }
+  const packageNameLength = segments[0]!.startsWith("@") ? 2 : 1;
+  if (segments.length < packageNameLength) {
+    return null;
+  }
+
+  return path.join(
+    resolvedPath.slice(0, markerIndex + marker.length),
+    ...segments.slice(0, packageNameLength),
+  );
+}
+
+function getEsmEntryFromExports(exportsField: unknown): string | null {
+  if (typeof exportsField === "string") {
+    return exportsField;
+  }
+  if (!exportsField || typeof exportsField !== "object" || Array.isArray(exportsField)) {
+    return null;
+  }
+
+  const record = exportsField as Record<string, unknown>;
+  const rootExport = record["."] ?? exportsField;
+  if (!rootExport || typeof rootExport !== "object" || Array.isArray(rootExport)) {
+    return null;
+  }
+
+  const rootRecord = rootExport as Record<string, unknown>;
+  const importEntry = rootRecord.import;
+  return typeof importEntry === "string" ? importEntry : null;
+}
+
+function getEsmEntryPath(resolvedPath: string): string | null {
+  const packageRoot = resolvePackageRoot(resolvedPath);
+  if (!packageRoot) {
+    return null;
+  }
+
+  const packageJsonPath = path.join(packageRoot, "package.json");
+  try {
+    const raw = readFileSync(packageJsonPath, "utf8");
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const fromExports = getEsmEntryFromExports(parsed.exports);
+    if (fromExports) {
+      return path.resolve(packageRoot, fromExports);
+    }
+    if (typeof parsed.module === "string") {
+      return path.resolve(packageRoot, parsed.module);
+    }
+  } catch {
+    // ignore package json parsing errors and use default resolved path.
+  }
+
+  return null;
+}
+
 async function importPluginModule(config: IConfigPlugin, cwd: string): Promise<unknown> {
   const requireFromWorkspace = createWorkspaceRequire(cwd);
   const moduleNameCandidates = getModuleNameCandidates(config.name);
@@ -68,8 +135,17 @@ async function importPluginModule(config: IConfigPlugin, cwd: string): Promise<u
   for (const moduleName of moduleNameCandidates) {
     try {
       const resolvedPath = requireFromWorkspace.resolve(moduleName);
-      const moduleUrl = pathToFileURL(resolvedPath).href;
-      return await import(moduleUrl);
+      const esmEntryPath = getEsmEntryPath(resolvedPath);
+
+      if (esmEntryPath) {
+        try {
+          return await import(pathToFileURL(esmEntryPath).href);
+        } catch {
+          // fallback to resolved path import.
+        }
+      }
+
+      return await import(pathToFileURL(resolvedPath).href);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       resolveErrors.push(`${moduleName}: ${message}`);
@@ -96,6 +172,7 @@ export async function loadConfiguredPlugins(
       (loaded as { plugin?: unknown }).plugin,
       (loaded as { createPlugin?: unknown }).createPlugin,
     ];
+    const candidateErrors: string[] = [];
 
     let plugin: ProtobuildPlugin | undefined;
 
@@ -103,14 +180,22 @@ export async function loadConfiguredPlugins(
       if (candidate === undefined) {
         continue;
       }
-      plugin = await resolvePluginInstance(candidate, config);
-      break;
+      try {
+        plugin = await resolvePluginInstance(candidate, config);
+        break;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        candidateErrors.push(message);
+      }
     }
 
     if (!plugin) {
       throw new Error(
         `Could not find a valid plugin export in module "${config.name}". ` +
-          `Expected one of: default, plugin, createPlugin.`,
+          `Expected one of: default, plugin, createPlugin. ` +
+          (candidateErrors.length > 0
+            ? `Errors: ${candidateErrors.join(" | ")}`
+            : ""),
       );
     }
 

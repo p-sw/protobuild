@@ -1007,6 +1007,55 @@ function createClientMethodFunction(
                 ]),
               ),
             ),
+            ts.factory.createVariableStatement(
+              undefined,
+              ts.factory.createVariableDeclarationList(
+                [
+                  ts.factory.createVariableDeclaration(
+                    "headers",
+                    undefined,
+                    undefined,
+                    ts.factory.createNewExpression(createIdentifier("Headers"), undefined, [
+                      createPropertyAccessExpression(
+                        createIdentifier("init"),
+                        "headers",
+                      ),
+                    ]),
+                  ),
+                ],
+                ts.NodeFlags.Const,
+              ),
+            ),
+            ts.factory.createIfStatement(
+              ts.factory.createPrefixUnaryExpression(
+                ts.SyntaxKind.ExclamationToken,
+                createCallExpression(
+                  createPropertyAccessExpression(
+                    createIdentifier("headers"),
+                    "has",
+                  ),
+                  [createStringLiteral("Content-Type")],
+                ),
+              ),
+              ts.factory.createBlock(
+                [
+                  ts.factory.createExpressionStatement(
+                    createCallExpression(
+                      createPropertyAccessExpression(
+                        createIdentifier("headers"),
+                        "set",
+                      ),
+                      [
+                        createStringLiteral("Content-Type"),
+                        createStringLiteral("application/json"),
+                      ],
+                    ),
+                  ),
+                ],
+                true,
+              ),
+              undefined,
+            ),
             ts.factory.createExpressionStatement(
               ts.factory.createBinaryExpression(
                 createPropertyAccessExpression(
@@ -1014,27 +1063,7 @@ function createClientMethodFunction(
                   "headers",
                 ),
                 ts.SyntaxKind.EqualsToken,
-                ts.factory.createObjectLiteralExpression(
-                  [
-                    ts.factory.createPropertyAssignment(
-                      createPropertyName("Content-Type"),
-                      createStringLiteral("application/json"),
-                    ),
-                    ts.factory.createSpreadAssignment(
-                      ts.factory.createParenthesizedExpression(
-                        ts.factory.createBinaryExpression(
-                          createPropertyAccessExpression(
-                            createIdentifier("init"),
-                            "headers",
-                          ),
-                          ts.SyntaxKind.QuestionQuestionToken,
-                          ts.factory.createObjectLiteralExpression(),
-                        ),
-                      ),
-                    ),
-                  ],
-                  true,
-                ),
+                createIdentifier("headers"),
               ),
             ),
           ],
@@ -1070,21 +1099,87 @@ function createClientMethodFunction(
       ts.factory.createVariableDeclarationList(
         [
           ts.factory.createVariableDeclaration(
-            "responseBody",
+            "rawResponseBody",
             undefined,
             undefined,
             ts.factory.createAwaitExpression(
-              ts.factory.createParenthesizedExpression(
-                ts.factory.createAsExpression(
-                  createCallExpression(
-                    createPropertyAccessExpression(
-                      createIdentifier("response"),
-                      "json",
-                    ),
-                    [],
-                  ),
-                  createTypeFromName("unknown"),
+              createCallExpression(
+                createPropertyAccessExpression(
+                  createIdentifier("response"),
+                  "text",
                 ),
+                [],
+              ),
+            ),
+          ),
+        ],
+        ts.NodeFlags.Const,
+      ),
+    ),
+    ts.factory.createVariableStatement(
+      undefined,
+      ts.factory.createVariableDeclarationList(
+        [
+          ts.factory.createVariableDeclaration(
+            "responseBody",
+            undefined,
+            undefined,
+            ts.factory.createConditionalExpression(
+              ts.factory.createBinaryExpression(
+                createPropertyAccessExpression(
+                  createIdentifier("rawResponseBody"),
+                  "length",
+                ),
+                ts.SyntaxKind.EqualsEqualsEqualsToken,
+                ts.factory.createNumericLiteral(0),
+              ),
+              ts.factory.createToken(ts.SyntaxKind.QuestionToken),
+              createIdentifier("undefined"),
+              ts.factory.createToken(ts.SyntaxKind.ColonToken),
+              ts.factory.createCallExpression(
+                ts.factory.createArrowFunction(
+                  undefined,
+                  undefined,
+                  [],
+                  undefined,
+                  ts.factory.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
+                  ts.factory.createBlock(
+                    [
+                      ts.factory.createTryStatement(
+                        ts.factory.createBlock(
+                          [
+                            createReturnStatement(
+                              ts.factory.createAsExpression(
+                                createCallExpression(createIdentifier("JSON.parse"), [
+                                  createIdentifier("rawResponseBody"),
+                                ]),
+                                createTypeFromName("unknown"),
+                              ),
+                            ),
+                          ],
+                          true,
+                        ),
+                        ts.factory.createCatchClause(
+                          undefined,
+                          ts.factory.createBlock(
+                            [
+                              createReturnStatement(
+                                ts.factory.createAsExpression(
+                                  createIdentifier("rawResponseBody"),
+                                  createTypeFromName("unknown"),
+                                ),
+                              ),
+                            ],
+                            true,
+                          ),
+                        ),
+                        undefined,
+                      ),
+                    ],
+                    true,
+                  ),
+                ),
+                [],
               ),
             ),
           ),

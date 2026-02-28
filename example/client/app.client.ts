@@ -47,7 +47,15 @@ async function AppHelloWorld(params: AppHelloWorldParams): Promise<AppHelloWorld
         method: "get"
     };
     const response = await fetcher(url, init);
-    const responseBody = await (response.json() as unknown);
+    const rawResponseBody = await response.text();
+    const responseBody = rawResponseBody.length === 0 ? undefined : (() => {
+        try {
+            return JSON.parse(rawResponseBody) as unknown;
+        }
+        catch {
+            return rawResponseBody as unknown;
+        }
+    })();
     if (response.ok) {
         return {
             statusCode: response.status as SuccessStatusCode,
@@ -88,13 +96,22 @@ async function AppLogin(params: AppLoginParams): Promise<AppLoginReturn> {
     };
     if (params.body !== undefined) {
         init.body = JSON.stringify(params.body);
-        init.headers = {
-            "Content-Type": "application/json",
-            ...(init.headers ?? {})
-        };
+        const headers = new Headers(init.headers);
+        if (!headers.has("Content-Type")) {
+            headers.set("Content-Type", "application/json");
+        }
+        init.headers = headers;
     }
     const response = await fetcher(url, init);
-    const responseBody = await (response.json() as unknown);
+    const rawResponseBody = await response.text();
+    const responseBody = rawResponseBody.length === 0 ? undefined : (() => {
+        try {
+            return JSON.parse(rawResponseBody) as unknown;
+        }
+        catch {
+            return rawResponseBody as unknown;
+        }
+    })();
     if (response.status === 403) {
         return {
             statusCode: 403,

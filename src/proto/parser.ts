@@ -1111,6 +1111,14 @@ class Parser {
     for (let i = 1; i < segments.length; i += 1) {
       const segment = segments[i]!;
       if (segment.startsWith(":")) {
+        const parameterName = segment.slice(1);
+        if (!strictIdentifierPattern.test(parameterName)) {
+          throw new ProtoParseError(
+            `Invalid path "${value}". Path parameter "${parameterName}" must use only letters, numbers, and underscore.`,
+            token,
+            this.sourceName,
+          );
+        }
         continue;
       }
       if (!httpPathSegmentPattern.test(segment)) {

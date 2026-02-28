@@ -1,0 +1,94 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { loadConfiguredPlugins } from "../src/plugin/loader.ts";
+
+const tempDirs: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
+  );
+});
+
+async function createWorkspaceDir(): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), "protobuild-loader-test-"));
+  tempDirs.push(dir);
+  await writeFile(
+    path.join(dir, "package.json"),
+    JSON.stringify({ name: "loader-test-workspace", private: true, type: "module" }),
+  );
+  return dir;
+}
+
+async function writePluginPackage(
+  workspaceDir: string,
+  packageName: string,
+  packageJson: Record<string, unknown>,
+  files: Record<string, string>,
+): Promise<void> {
+  const packageDir = path.join(workspaceDir, "node_modules", ...packageName.split("/"));
+  await mkdir(packageDir, { recursive: true });
+  await writeFile(path.join(packageDir, "package.json"), JSON.stringify(packageJson));
+  await Promise.all(
+    Object.entries(files).map(([filename, content]) =>
+      writeFile(path.join(packageDir, filename), content),
+    ),
+  );
+}
+
+describe("loadConfiguredPlugins", () => {
+  test("loads import entry before require entry when both are present", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginPackage(
+      workspaceDir,
+      "@petdoc/esm-first-plugin",
+      {
+        name: "@petdoc/esm-first-plugin",
+        type: "module",
+        exports: {
+          ".": {
+            import: "./esm.js",
+            require: "./cjs.cjs",
+          },
+        },
+      },
+      {
+        "esm.js": 'export default { name: "esm-first-loaded" };',
+        "cjs.cjs": "module.exports = { invalid: true };",
+      },
+    );
+
+    const loaded = await loadConfiguredPlugins(
+      [{ name: "esm-first-plugin" }],
+      workspaceDir,
+    );
+
+    expect(loaded[0]?.plugin.name).toBe("esm-first-loaded");
+  });
+
+  test("keeps probing candidates when one export candidate is invalid", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginPackage(
+      workspaceDir,
+      "@petdoc/probe-plugin",
+      {
+        name: "@petdoc/probe-plugin",
+        type: "module",
+        exports: "./index.js",
+      },
+      {
+        "index.js":
+          'export default { nope: true }; export const plugin = { name: "probe-valid" };',
+      },
+    );
+
+    const loaded = await loadConfiguredPlugins(
+      [{ name: "probe-plugin" }],
+      workspaceDir,
+    );
+
+    expect(loaded[0]?.plugin.name).toBe("probe-valid");
+  });
+});
