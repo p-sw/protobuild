@@ -74,11 +74,22 @@ function getPascalRouteName(routeKey: string, index: number): string {
 }
 
 function getProtoBaseName(protoJsonPath: string): string {
-  const base = path.basename(protoJsonPath);
-  if (base.endsWith(".pr")) {
-    return base.slice(0, -".pr".length);
-  }
-  return base;
+  const relativePath = path.isAbsolute(protoJsonPath)
+    ? path.relative(process.cwd(), protoJsonPath)
+    : protoJsonPath;
+
+  const normalized = relativePath.replace(/\\/g, "/");
+  const withoutLeadingDot = normalized.replace(/^\.\//, "");
+  const withoutExtension = withoutLeadingDot.endsWith(".pr")
+    ? withoutLeadingDot.slice(0, -".pr".length)
+    : withoutLeadingDot;
+
+  const sanitizedSegments = withoutExtension
+    .split("/")
+    .filter((segment) => segment.length > 0 && segment !== ".")
+    .map((segment) => (segment === ".." ? "up" : segment));
+
+  return sanitizedSegments.join("/") || "proto";
 }
 
 function getProtoClientName(protoJsonPath: string): string {

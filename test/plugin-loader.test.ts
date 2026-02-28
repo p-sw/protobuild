@@ -91,4 +91,52 @@ describe("loadConfiguredPlugins", () => {
 
     expect(loaded[0]?.plugin.name).toBe("probe-valid");
   });
+
+  test("uses package module field as ESM fallback entry", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginPackage(
+      workspaceDir,
+      "@petdoc/module-entry-plugin",
+      {
+        name: "@petdoc/module-entry-plugin",
+        main: "./cjs.cjs",
+        module: "./esm.js",
+      },
+      {
+        "cjs.cjs": "module.exports = { nope: true };",
+        "esm.js": 'export default { name: "module-entry-loaded" };',
+      },
+    );
+
+    const loaded = await loadConfiguredPlugins(
+      [{ name: "module-entry-plugin" }],
+      workspaceDir,
+    );
+
+    expect(loaded[0]?.plugin.name).toBe("module-entry-loaded");
+  });
+
+  test("surfaces candidate errors when all export candidates are invalid", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginPackage(
+      workspaceDir,
+      "@petdoc/invalid-candidates-plugin",
+      {
+        name: "@petdoc/invalid-candidates-plugin",
+        type: "module",
+        exports: "./index.js",
+      },
+      {
+        "index.js":
+          'export default { nope: true }; export const plugin = { invalid: true }; export const createPlugin = () => ({ wrong: true });',
+      },
+    );
+
+    await expect(
+      loadConfiguredPlugins(
+        [{ name: "invalid-candidates-plugin" }],
+        workspaceDir,
+      ),
+    ).rejects.toThrow(/Invalid plugin export shape|Plugin factory returned an invalid plugin object/);
+  });
 });

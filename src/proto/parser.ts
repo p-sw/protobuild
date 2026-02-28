@@ -283,10 +283,7 @@ class Parser {
     const name = this.expectIdentifier("controller name");
     let controllerPath: string | undefined;
     const next = this.peek();
-    if (
-      !(next.type === "symbol" && next.value === ";")
-      && next.type !== "eof"
-    ) {
+    if (this.isPathLikeToken(next)) {
       controllerPath = this.parsePath();
     }
     this.matchSymbol(";");
@@ -550,6 +547,16 @@ class Parser {
       return this.assertValidHttpPath(token);
     }
     this.error("Expected a path literal or string.");
+  }
+
+  private isPathLikeToken(token: Token): boolean {
+    if (token.type === "path") {
+      return true;
+    }
+    if (token.type === "string" || token.type === "identifier") {
+      return token.value.startsWith("/");
+    }
+    return false;
   }
 
   private matchDocComment(): string | undefined {

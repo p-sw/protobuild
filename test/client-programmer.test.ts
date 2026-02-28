@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { generateProtoClient } from "../src/programmer/client-programmer.ts";
+import {
+  generateProtoClient,
+  generateProtoClientIndex,
+  getProtoClientPath,
+} from "../src/programmer/client-programmer.ts";
 import type { IProto } from "../src/proto/parser.ts";
 
 describe("generateProtoClient", () => {
@@ -22,5 +26,28 @@ describe("generateProtoClient", () => {
     expect(generated).toContain("response.text()");
     expect(generated).toContain("JSON.parse(rawResponseBody)");
     expect(generated).not.toContain("response.json()");
+  });
+
+  test("uses proto-relative paths to avoid filename collisions", () => {
+    const clientOutput = "generated/client";
+
+    expect(getProtoClientPath("apis/admin/user.pr", clientOutput)).toBe(
+      "generated/client/apis/admin/user.client.ts",
+    );
+    expect(getProtoClientPath("apis/public/user.pr", clientOutput)).toBe(
+      "generated/client/apis/public/user.client.ts",
+    );
+
+    const indexContent = generateProtoClientIndex([
+      "apis/admin/user.pr",
+      "apis/public/user.pr",
+    ]);
+
+    expect(indexContent).toContain(
+      'import { ApisAdminUser } from "./apis/admin/user.client.js";',
+    );
+    expect(indexContent).toContain(
+      'import { ApisPublicUser } from "./apis/public/user.client.js";',
+    );
   });
 });
