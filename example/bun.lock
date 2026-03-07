@@ -8,9 +8,9 @@
         "@nestjs/common": "^11.0.1",
         "@nestjs/core": "^11.0.1",
         "@nestjs/platform-express": "^11.0.1",
-        "@petdoc/protobuild-client": "link:@petdoc/protobuild-client",
-        "@petdoc/protobuild-mock": "link:@petdoc/protobuild-mock",
         "@protobuild/cli": "link:@protobuild/cli",
+        "@protobuild/client": "link:@protobuild/client",
+        "@protobuild/mock": "link:@protobuild/mock",
         "@protobuild/nestjs": "link:@protobuild/nestjs",
         "@protobuild/zod": "link:@protobuild/zod",
         "reflect-metadata": "^0.2.2",
@@ -267,15 +267,15 @@
 
     "@paralleldrive/cuid2": ["@paralleldrive/cuid2@2.3.1", "", { "dependencies": { "@noble/hashes": "^1.1.5" } }, "sha512-XO7cAxhnTZl0Yggq6jOgjiOHhbgcO4NqFqwSmQpjK3b6TEE6Uj/jfSk6wzYyemh3+I0sHirKSetjQwn5cZktFw=="],
 
-    "@petdoc/protobuild-client": ["@petdoc/protobuild-client@link:@petdoc/protobuild-client", {}],
-
-    "@petdoc/protobuild-mock": ["@petdoc/protobuild-mock@link:@petdoc/protobuild-mock", {}],
-
     "@pkgjs/parseargs": ["@pkgjs/parseargs@0.11.0", "", {}, "sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg=="],
 
     "@pkgr/core": ["@pkgr/core@0.2.9", "", {}, "sha512-QNqXyfVS2wm9hweSYD2O7F0G06uurj9kZ96TRQE5Y9hU7+tgdZwIkbAKc5Ocy1HxEY2kuDQa6cQ1WRs/O5LFKA=="],
 
     "@protobuild/cli": ["@protobuild/cli@link:@protobuild/cli", { "bin": { "protobuild": "./dist/index.js" } }],
+
+    "@protobuild/client": ["@protobuild/client@link:@protobuild/client", {}],
+
+    "@protobuild/mock": ["@protobuild/mock@link:@protobuild/mock", {}],
 
     "@protobuild/nestjs": ["@protobuild/nestjs@link:@protobuild/nestjs", {}],
 
