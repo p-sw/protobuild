@@ -10,9 +10,9 @@
         "@nestjs/platform-express": "^11.0.1",
         "@petdoc/protobuild-client": "link:@petdoc/protobuild-client",
         "@petdoc/protobuild-mock": "link:@petdoc/protobuild-mock",
+        "@protobuild/cli": "link:@protobuild/cli",
         "@protobuild/nestjs": "link:@protobuild/nestjs",
         "@protobuild/zod": "link:@protobuild/zod",
-        "protobuild": "link:protobuild",
         "reflect-metadata": "^0.2.2",
         "rxjs": "^7.8.1",
         "zod": "^4.1.5",
@@ -274,6 +274,8 @@
     "@pkgjs/parseargs": ["@pkgjs/parseargs@0.11.0", "", {}, "sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg=="],
 
     "@pkgr/core": ["@pkgr/core@0.2.9", "", {}, "sha512-QNqXyfVS2wm9hweSYD2O7F0G06uurj9kZ96TRQE5Y9hU7+tgdZwIkbAKc5Ocy1HxEY2kuDQa6cQ1WRs/O5LFKA=="],
+
+    "@protobuild/cli": ["@protobuild/cli@link:@protobuild/cli", { "bin": { "protobuild": "./dist/index.js" } }],
 
     "@protobuild/nestjs": ["@protobuild/nestjs@link:@protobuild/nestjs", {}],
 
@@ -1058,8 +1060,6 @@
     "prettier-linter-helpers": ["prettier-linter-helpers@1.0.1", "", { "dependencies": { "fast-diff": "^1.1.2" } }, "sha512-SxToR7P8Y2lWmv/kTzVLC1t/GDI2WGjMwNhLLE9qtH8Q13C+aEmuRlzDst4Up4s0Wc8sF2M+J57iB3cMLqftfg=="],
 
     "pretty-format": ["pretty-format@30.2.0", "", { "dependencies": { "@jest/schemas": "30.0.5", "ansi-styles": "^5.2.0", "react-is": "^18.3.1" } }, "sha512-9uBdv/B4EefsuAL+pWqueZyZS2Ba+LxfFeQ9DN14HU4bN8bhaxKdkpjpB6fs9+pSjIBu+FXQHImEg8j/Lw0+vA=="],
-
-    "protobuild": ["protobuild@link:protobuild", { "bin": { "protobuild": "./dist/index.js" } }],
 
     "proxy-addr": ["proxy-addr@2.0.7", "", { "dependencies": { "forwarded": "0.2.0", "ipaddr.js": "1.9.1" } }, "sha512-llQsMLSUDUPT44jdrU/O37qlnifitDP+ZwrmmZcoSKyLKvtZxpyV0n2/bD/N4tBAAZ/gJEdZU7KMraoK1+XYAg=="],
 

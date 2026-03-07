@@ -7,7 +7,7 @@
 ## 설치
 
 ```sh
-bun add protobuild
+bun add @protobuild/cli
 bun add @protobuild/nestjs
 bun add @protobuild/zod
 bun add zod

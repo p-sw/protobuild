@@ -15,7 +15,7 @@
     "proto": "protobuild"
   },
   "dependencies": {
-    "protobuild": "link:protobuild",
+    "@protobuild/cli": "link:@protobuild/cli",
     "@protobuild/nestjs": "link:@protobuild/nestjs",
     "@protobuild/zod": "link:@protobuild/zod",
     "@petdoc/protobuild-client": "link:@petdoc/protobuild-client",

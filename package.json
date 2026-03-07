@@ -1,6 +1,6 @@
 {
-  "name": "protobuild",
-  "version": "2.2.2",
+  "name": "@protobuild/cli",
+  "version": "1.0.0",
   "type": "module",
   "workspaces": [
     "plugins/*"
