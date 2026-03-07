@@ -1,2 +1,0 @@
-[install.scopes]
-"@petdoc" = "https://gitea.hiplay.kr/api/packages/PetDoc/npm/:_authToken=$HIPLAY_GITEA_TOKEN"
