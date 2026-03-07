@@ -57,9 +57,9 @@ describe("loadConfiguredPlugins", () => {
     const workspaceDir = await createWorkspaceDir();
     await writePluginPackage(
       workspaceDir,
-      "@petdoc/esm-first-plugin",
+      "@protobuild/esm-first-plugin",
       {
-        name: "@petdoc/esm-first-plugin",
+        name: "@protobuild/esm-first-plugin",
         type: "module",
         exports: {
           ".": {
@@ -86,9 +86,9 @@ describe("loadConfiguredPlugins", () => {
     const workspaceDir = await createWorkspaceDir();
     await writePluginPackage(
       workspaceDir,
-      "@petdoc/probe-plugin",
+      "@protobuild/probe-plugin",
       {
-        name: "@petdoc/probe-plugin",
+        name: "@protobuild/probe-plugin",
         type: "module",
         exports: "./index.js",
       },
@@ -110,9 +110,9 @@ describe("loadConfiguredPlugins", () => {
     const workspaceDir = await createWorkspaceDir();
     await writePluginPackage(
       workspaceDir,
-      "@petdoc/module-entry-plugin",
+      "@protobuild/module-entry-plugin",
       {
-        name: "@petdoc/module-entry-plugin",
+        name: "@protobuild/module-entry-plugin",
         main: "./cjs.cjs",
         module: "./esm.js",
       },
@@ -134,9 +134,9 @@ describe("loadConfiguredPlugins", () => {
     const workspaceDir = await createWorkspaceDir();
     await writePluginPackage(
       workspaceDir,
-      "@petdoc/invalid-candidates-plugin",
+      "@protobuild/invalid-candidates-plugin",
       {
-        name: "@petdoc/invalid-candidates-plugin",
+        name: "@protobuild/invalid-candidates-plugin",
         type: "module",
         exports: "./index.js",
       },
@@ -178,9 +178,9 @@ describe("loadConfiguredPlugins", () => {
     const workspaceDir = await createWorkspaceDir();
     await writePluginPackage(
       workspaceDir,
-      "@petdoc/factory-plugin",
+      "@protobuild/factory-plugin",
       {
-        name: "@petdoc/factory-plugin",
+        name: "@protobuild/factory-plugin",
         type: "module",
         exports: "./index.js",
       },
@@ -202,9 +202,9 @@ describe("loadConfiguredPlugins", () => {
     const workspaceDir = await createWorkspaceDir();
     await writePluginPackage(
       workspaceDir,
-      "@petdoc/empty-name-plugin",
+      "@protobuild/empty-name-plugin",
       {
-        name: "@petdoc/empty-name-plugin",
+        name: "@protobuild/empty-name-plugin",
         type: "module",
         exports: "./index.js",
       },
@@ -225,9 +225,9 @@ describe("loadConfiguredPlugins", () => {
     const workspaceDir = await createWorkspaceDir();
     await writePluginPackage(
       workspaceDir,
-      "@petdoc/esm-fallback-plugin",
+      "@protobuild/esm-fallback-plugin",
       {
-        name: "@petdoc/esm-fallback-plugin",
+        name: "@protobuild/esm-fallback-plugin",
         main: "./index.js",
         module: "./missing.mjs",
       },
@@ -248,7 +248,7 @@ describe("loadConfiguredPlugins", () => {
     const workspaceDir = await createWorkspaceDir();
     await writePluginFilesWithoutPackageJson(
       workspaceDir,
-      "@petdoc/no-package-json-plugin",
+      "@protobuild/no-package-json-plugin",
       {
         "index.js": 'export default { name: "no-package-json-loaded" };',
       },
@@ -268,7 +268,53 @@ describe("loadConfiguredPlugins", () => {
     await expect(
       loadConfiguredPlugins([{ name: "totally-missing-plugin" }], workspaceDir),
     ).rejects.toThrow(
-      /Failed to resolve plugin "totally-missing-plugin".*Tried: @petdoc\/totally-missing-plugin, totally-missing-plugin.*Errors:/s,
+      /Failed to resolve plugin "totally-missing-plugin".*Tried: @protobuild\/totally-missing-plugin, totally-missing-plugin.*Errors:/s,
     );
+  });
+
+  test("resolves legacy protobuild-prefixed names to @protobuild scope", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginPackage(
+      workspaceDir,
+      "@protobuild/nestjs",
+      {
+        name: "@protobuild/nestjs",
+        type: "module",
+        exports: "./index.js",
+      },
+      {
+        "index.js": 'export default { name: "nestjs-loaded" };',
+      },
+    );
+
+    const loaded = await loadConfiguredPlugins(
+      [{ name: "protobuild-nestjs" }],
+      workspaceDir,
+    );
+
+    expect(loaded[0]?.plugin.name).toBe("nestjs-loaded");
+  });
+
+  test("resolves bare names to @protobuild scope", async () => {
+    const workspaceDir = await createWorkspaceDir();
+    await writePluginPackage(
+      workspaceDir,
+      "@protobuild/zod",
+      {
+        name: "@protobuild/zod",
+        type: "module",
+        exports: "./index.js",
+      },
+      {
+        "index.js": 'export default { name: "zod-loaded" };',
+      },
+    );
+
+    const loaded = await loadConfiguredPlugins(
+      [{ name: "zod" }],
+      workspaceDir,
+    );
+
+    expect(loaded[0]?.plugin.name).toBe("zod-loaded");
   });
 });

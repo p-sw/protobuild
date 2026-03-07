@@ -1,5 +1,5 @@
 {
-  "name": "@petdoc/protobuild",
+  "name": "protobuild",
   "version": "2.2.2",
   "type": "module",
   "workspaces": [

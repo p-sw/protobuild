@@ -7,9 +7,9 @@
 ## 설치
 
 ```sh
-bun add @petdoc/protobuild
-bun add @petdoc/protobuild-nestjs
-bun add @petdoc/protobuild-zod
+bun add protobuild
+bun add @protobuild/nestjs
+bun add @protobuild/zod
 bun add zod
 ```
 
@@ -22,7 +22,7 @@ bun add zod
   "input": ["src/**/*.pr"],
   "clientOutput": "./client",
   "globalPrefix": "/api/v1",
-  "plugins": ["protobuild-nestjs", "protobuild-zod"]
+  "plugins": ["nestjs", "zod"]
 }
 ```
 

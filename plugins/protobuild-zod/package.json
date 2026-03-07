@@ -1,10 +1,10 @@
 {
-  "name": "@petdoc/protobuild-zod",
+  "name": "@protobuild/zod",
   "version": "0.1.0",
   "type": "module",
   "main": "./index.js",
   "peerDependencies": {
-    "@petdoc/protobuild": "*",
+    "protobuild": "*",
     "zod": "^3.0.0 || ^4.0.0"
   }
 }

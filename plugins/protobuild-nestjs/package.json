@@ -1,9 +1,9 @@
 {
-  "name": "@petdoc/protobuild-nestjs",
+  "name": "@protobuild/nestjs",
   "version": "0.2.0",
   "type": "module",
   "main": "./index.js",
   "peerDependencies": {
-    "@petdoc/protobuild": "*"
+    "protobuild": "*"
   }
 }

@@ -11,15 +11,15 @@ ProtoBuild는 **Bun 환경** 기준으로 사용합니다.
 ## 2) 패키지 설치
 
 ```sh
-bun add @petdoc/protobuild
-bun add @petdoc/protobuild-nestjs
-bun add @petdoc/protobuild-zod
+bun add protobuild
+bun add @protobuild/nestjs
+bun add @protobuild/zod
 bun add zod
 ```
 
-- `@petdoc/protobuild`: CLI 본체
-- `@petdoc/protobuild-nestjs`: NestJS 서버 코드 생성 플러그인
-- `@petdoc/protobuild-zod`: Zod 스키마 생성 플러그인
+- `protobuild`: CLI 본체
+- `@protobuild/nestjs`: NestJS 서버 코드 생성 플러그인
+- `@protobuild/zod`: Zod 스키마 생성 플러그인
 
 ## 3) 설정 파일 생성
 
@@ -30,7 +30,7 @@ bun add zod
   "input": ["src/**/*.pr"],
   "globalPrefix": "/api/v1",
   "clientOutput": "./client",
-  "plugins": ["protobuild-nestjs", "protobuild-zod"]
+  "plugins": ["nestjs", "zod"]
 }
 ```
 
@@ -50,7 +50,7 @@ bun add zod
   "json.schemas": [
     {
       "fileMatch": [".protobuild.json"],
-      "url": "node_modules/@petdoc/protobuild/protobuild.schema.json"
+      "url": "node_modules/protobuild/protobuild.schema.json"
     }
   ]
 }

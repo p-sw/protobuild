@@ -15,7 +15,7 @@ function getNestOutputPath(protoPath) {
 }
 
 export default {
-  name: "protobuild-nestjs",
+  name: "nestjs",
   server: {
     async generate(context) {
       const source = generateProtoNestModule(context.proto);

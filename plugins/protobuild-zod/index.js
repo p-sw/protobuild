@@ -63,7 +63,7 @@ function getZodOutputPath(protoPath) {
 }
 
 export default {
-  name: "protobuild-zod",
+  name: "zod",
   server: {
     async generate(context) {
       const source = generateProtoZodModule(context.proto);

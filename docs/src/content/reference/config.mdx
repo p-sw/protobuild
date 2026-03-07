@@ -7,7 +7,7 @@
   "input": ["src/**/*.pr"],
   "clientOutput": "./client",
   "globalPrefix": "/api/v1",
-  "plugins": ["protobuild-nestjs"]
+  "plugins": ["nestjs"]
 }
 ```
 
@@ -33,7 +33,7 @@
 
 ```json
 {
-  "plugins": ["protobuild-nestjs", "protobuild-zod"]
+  "plugins": ["nestjs", "zod"]
 }
 ```
 
@@ -43,7 +43,7 @@
 {
   "plugins": [
     {
-      "name": "protobuild-zod",
+      "name": "zod",
       "options": {
         "emitDescriptions": true
       }

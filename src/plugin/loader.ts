@@ -10,7 +10,8 @@ export interface LoadedPlugin {
   plugin: ProtobuildPlugin;
 }
 
-const PETDOC_SCOPE = "@petdoc";
+const PROTOBUILD_SCOPE = "@protobuild";
+const LEGACY_PLUGIN_PREFIX = "protobuild-";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -53,12 +54,25 @@ function createWorkspaceRequire(cwd: string): NodeRequire {
   }
 }
 
+function normalizePluginName(pluginName: string): string {
+  if (pluginName.startsWith(LEGACY_PLUGIN_PREFIX)) {
+    return pluginName.slice(LEGACY_PLUGIN_PREFIX.length);
+  }
+  return pluginName;
+}
+
 function getModuleNameCandidates(pluginName: string): string[] {
   if (pluginName.startsWith("@")) {
     return [pluginName];
   }
 
-  return [`${PETDOC_SCOPE}/${pluginName}`, pluginName];
+  const normalizedName = normalizePluginName(pluginName);
+
+  return [
+    `${PROTOBUILD_SCOPE}/${normalizedName}`,
+    pluginName,
+    normalizedName,
+  ].filter((candidate, index, candidates) => candidates.indexOf(candidate) === index);
 }
 
 function resolvePackageRoot(resolvedPath: string): string | null {

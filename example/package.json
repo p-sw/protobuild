@@ -15,9 +15,9 @@
     "proto": "protobuild"
   },
   "dependencies": {
-    "@petdoc/protobuild": "link:@petdoc/protobuild",
-    "@petdoc/protobuild-nestjs": "link:@petdoc/protobuild-nestjs",
-    "@petdoc/protobuild-zod": "link:@petdoc/protobuild-zod",
+    "protobuild": "link:protobuild",
+    "@protobuild/nestjs": "link:@protobuild/nestjs",
+    "@protobuild/zod": "link:@protobuild/zod",
     "@petdoc/protobuild-client": "link:@petdoc/protobuild-client",
     "@petdoc/protobuild-mock": "link:@petdoc/protobuild-mock",
     "@nestjs/common": "^11.0.1",

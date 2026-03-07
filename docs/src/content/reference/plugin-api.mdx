@@ -7,7 +7,7 @@ ProtoBuild 플러그인은 서버 코드 생성과 언어 서버 메타데이터
 ## 최소 플러그인 형태
 
 ```ts
-import { defineProtobuildPlugin } from "@petdoc/protobuild/plugin";
+import { defineProtobuildPlugin } from "protobuild/plugin";
 
 export default defineProtobuildPlugin({
   name: "protobuild-example",
@@ -87,6 +87,6 @@ languageServer: {
 
 ## 로딩 규칙
 
-- 설정 파일의 플러그인 이름은 보통 unscoped 형태 (`protobuild-zod`)
+- 설정 파일의 플러그인 이름은 보통 unscoped 형태 (`zod`)
 - 로더에서 모듈을 찾아 플러그인 객체 혹은 팩토리를 해석
 - 팩토리 형태는 `options`를 전달받아 동적 구성 가능
