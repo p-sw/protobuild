@@ -54,6 +54,8 @@ Use string entries for simple setups:
 }
 ```
 
+ProtoBuild also resolves scoped and legacy package names, so `nestjs`, `@protobuild/nestjs`, and `protobuild-nestjs` can all work.
+
 Use object entries when plugin options are needed:
 
 ```json

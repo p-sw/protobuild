@@ -22,6 +22,13 @@ bun run build
 bun run protobuild
 ```
 
+Commander also provides the standard help and version flags:
+
+```sh
+protobuild --help
+protobuild --version
+```
+
 ## Install
 
 Typical package setup:
@@ -34,7 +41,7 @@ bun add @protobuild/client
 bun add zod
 ```
 
-Choose only the plugins the target project needs.
+Choose only the plugins the target project needs. Client files are generated only when a client plugin such as `@protobuild/client` is installed and configured.
 
 ## Flags
 
@@ -53,6 +60,16 @@ Example:
 ```sh
 protobuild --config ./config/.protobuild.json
 ```
+
+### Plugin naming
+
+ProtoBuild accepts several plugin name forms in config:
+
+- `nestjs`
+- `@protobuild/nestjs`
+- `protobuild-nestjs`
+
+Prefer the shortest workspace convention already used by the project.
 
 ## Execution flow
 
