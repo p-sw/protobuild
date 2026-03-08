@@ -1,0 +1,4 @@
+interface:
+  display_name: "Protobuild"
+  short_description: "Use ProtoBuild CLI and .pr syntax correctly"
+  default_prompt: "Use $protobuild to inspect .pr syntax, configure ProtoBuild, and run the CLI correctly."
